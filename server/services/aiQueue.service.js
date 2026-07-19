@@ -1,12 +1,14 @@
-const Post = require('../models/Post');
-const postService = require('./post.service');
-const authService = require('./auth.service');
-const aiService = require('./ai.service');
-const mongoService = require('./mongo.service');
+const Post = require("../models/Post");
+const postService = require("./post.service");
+const authService = require("./auth.service");
+const aiService = require("./ai.service");
+const mongoService = require("./mongo.service");
+const { toZonedTime, fromZonedTime } = require("date-fns-tz");
 
 const QUEUE_THRESHOLD = Number(process.env.QUEUE_THRESHOLD) || 10;
 const GENERATE_COUNT = Number(process.env.GENERATE_COUNT) || 15;
-const PUBLISH_INTERVAL_MINUTES = Number(process.env.PUBLISH_INTERVAL_MINUTES) || 45;
+const PUBLISH_INTERVAL_MINUTES =
+  Number(process.env.PUBLISH_INTERVAL_MINUTES) || 45;
 const AI_PUBLISHER_EMAIL = process.env.AI_PUBLISHER_EMAIL;
 
 /**
@@ -19,10 +21,6 @@ const AI_PUBLISHER_EMAIL = process.env.AI_PUBLISHER_EMAIL;
 const User = require("../models/User");
 
 async function getPublisherUser() {
-
-
-  const users = await User.find({}, "email name");
-
   const user = await authService.findUserByEmail(AI_PUBLISHER_EMAIL);
 
   if (!user) {
@@ -35,7 +33,37 @@ async function getPublisherUser() {
 }
 
 async function countQueuedAiPosts() {
-  return Post.countDocuments({ origin: 'ai', status: 'scheduled' });
+  return Post.countDocuments({ origin: "ai", status: "scheduled" });
+}
+
+
+function adjustToBusinessHours(date) {
+  const timeZone = "Asia/Kolkata";
+
+  // Convert UTC -> IST
+  let local = toZonedTime(date, timeZone);
+
+  const hour = local.getHours();
+
+  // Before 9 AM
+  if (hour < 9) {
+    local.setHours(9, 0, 0, 0);
+  }
+
+  // After or at 7 PM
+  else if (hour >= 19) {
+    local.setDate(local.getDate() + 1);
+    local.setHours(9, 0, 0, 0);
+  }
+
+  // Skip Sunday
+  while (local.getDay() === 0) {
+    local.setDate(local.getDate() + 1);
+    local.setHours(9, 0, 0, 0);
+  }
+
+  // Convert IST -> UTC before saving
+  return fromZonedTime(local, timeZone);
 }
 
 /**
@@ -47,23 +75,25 @@ async function countQueuedAiPosts() {
  */
 async function nextSlot() {
   const latestPost = await Post.findOne({
-    origin: 'ai',
-    status: { $in: ['scheduled', 'published'] },
+    origin: "ai",
+    status: { $in: ["scheduled", "published"] },
   }).sort({ scheduled_for: -1 });
 
   const now = new Date();
   const latest = latestPost?.scheduled_for || null;
   const base = latest && latest > now ? latest : now;
-  return new Date(base.getTime() + PUBLISH_INTERVAL_MINUTES * 60 * 1000);
+  const next = new Date(base.getTime() + PUBLISH_INTERVAL_MINUTES * 60 * 1000);
+
+  return adjustToBusinessHours(next);
 }
 
 function buildContent(candidate) {
   const hashtags = Array.isArray(candidate.hashtags)
     ? candidate.hashtags
         .filter(Boolean)
-        .map((h) => (h.startsWith('#') ? h : `#${h}`))
-        .join(' ')
-    : '';
+        .map((h) => (h.startsWith("#") ? h : `#${h}`))
+        .join(" ")
+    : "";
   const body = candidate.linkedinPost.trim();
   return hashtags ? `${body}\n\n${hashtags}` : body;
 }
@@ -78,10 +108,10 @@ async function createAiPost({ userId, content, scheduledFor, sourceUrl }) {
     userId,
     content,
     imageUrl: null,
-    status: 'scheduled',
+    status: "scheduled",
     scheduledFor,
   });
-  post.origin = 'ai';
+  post.origin = "ai";
   post.source_url = sourceUrl;
   await post.save();
   return post;
@@ -132,7 +162,7 @@ async function generateAndQueuePosts() {
  * publishing path.
  */
 async function publishOldestQueuedNow() {
-  const next = await Post.findOne({ origin: 'ai', status: 'scheduled' }).sort({
+  const next = await Post.findOne({ origin: "ai", status: "scheduled" }).sort({
     scheduled_for: 1,
     _id: 1,
   });

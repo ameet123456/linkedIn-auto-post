@@ -11,6 +11,7 @@ async function runDueScheduledPosts() {
     console.error('Scheduler: failed to query due posts:', err);
     return;
   }
+  
 
   for (const post of duePosts) {
     try {
