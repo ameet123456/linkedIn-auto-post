@@ -8,8 +8,8 @@
 
 - **Frontend:** React + Vite + Tailwind CSS + React Router + Axios
 - **Backend:** Node.js + Express.js
-- **Database:** SQLite (via Node's built-in `node:sqlite` module — no native
-  build step required)
+- **Database:** MongoDB via Mongoose (migrated off SQLite — see
+  `server/models/` and `server/database/db.js`)
 - **Auth:** Email/password with bcrypt + JWT (httpOnly cookie), LinkedIn
   OAuth 2.0 (OpenID Connect)
 - **Phase 2 additions:** `multer` (local image uploads), `node-cron`
@@ -25,8 +25,9 @@ linkedin-connect-app/
 
 ## 1. Prerequisites
 
-- Node.js **22.5+** (the backend uses the built-in `node:sqlite` module,
-  which needs a recent Node 22). Check with `node -v`.
+- Node.js **22.5+**. Check with `node -v`.
+- A MongoDB instance (local `mongod`, or a free hosted cluster like MongoDB
+  Atlas) — set its connection string as `MONGODB_URI` in `server/.env`.
 - A free LinkedIn Developer account to create an OAuth app.
 
 ---
@@ -153,7 +154,7 @@ carries no app session/cookie of its own).
 
 ## Database (Phase 1)
 
-Single `users` table (see `server/database/db.js`):
+Single `User` collection (see `server/models/User.js`):
 
 `id, name, email, password, linkedin_id, linkedin_name, linkedin_email,
 linkedin_picture, access_token, refresh_token, token_expiry,
@@ -163,8 +164,9 @@ linkedin_connected, created_at`
 userinfo response includes them — useful for showing a real profile card —
 but the schema otherwise matches the Phase 1 spec.)
 
-A small `oauth_states` table is also used to hold short-lived,
-single-use CSRF state tokens during the OAuth handshake.
+A small `OAuthState` collection (`server/models/OAuthState.js`) is also used
+to hold short-lived, single-use CSRF state tokens during the OAuth
+handshake — rows are deleted as soon as they're consumed.
 
 ---
 
@@ -210,11 +212,12 @@ call also requires a `Linkedin-Version: YYYYMM` header — configurable via
 `LINKEDIN_API_VERSION` in `server/.env` (defaults to `202505`; bump it if
 LinkedIn deprecates that version).
 
-## New Database Table: `posts`
+## New Database Collection: `Post`
 
 ```
 id, user_id, linkedin_post_id, content, image_url, status,
-scheduled_for, published_at, error_message, created_at, updated_at
+scheduled_for, published_at, error_message, created_at, updated_at,
+origin, source_url
 ```
 
 `status` is one of: `draft`, `scheduled`, `publishing`, `published`,
@@ -374,10 +377,9 @@ publishes user-scheduled posts also publishes these, with no changes to
    LinkedIn draft. No agents, no multi-step chains, no ranking — one
    prompt, one JSON array back.
 2. **Dedupe** — for each candidate, `services/mongo.service.js` computes
-   `SHA256(url)` and does an atomic `insertOne` into a MongoDB collection
-   with a unique index on that hash. If the hash already exists, the
-   candidate is skipped as a duplicate; otherwise it's recorded and treated
-   as new.
+   `SHA256(url)` and creates a `ContentHash` document (unique index on that
+   hash). If the hash already exists, the candidate is skipped as a
+   duplicate; otherwise it's recorded and treated as new.
 3. **Queue (FIFO)** — `services/aiQueue.service.js` inserts each new
    candidate via the existing `postService.createPost()` as a `scheduled`
    post, owned by whichever user `AI_PUBLISHER_EMAIL` points at. Each new
@@ -424,17 +426,17 @@ stored LinkedIn access token is what the automation publishes through.
 
 ## New database
 
-No changes to `users`. `posts` gains two nullable-safe columns via a
-guarded `ALTER TABLE` in `initDb()`, so an existing Phase 2.5 `app.db`
-upgrades in place:
+No changes to the `User` schema. `Post` gains two fields —
+`origin` and `source_url`:
 
 ```
 origin TEXT NOT NULL DEFAULT 'user'   -- 'user' | 'ai'
 source_url TEXT                        -- set only for origin='ai'
 ```
 
-A separate MongoDB database (`content_hashes` collection) is used purely
-for duplicate detection — no application data lives there.
+Duplicate detection uses its own `ContentHash` collection
+(`server/models/ContentHash.js`) on the same MongoDB connection as
+everything else in the app.
 
 ## Note on `imagePrompt`
 

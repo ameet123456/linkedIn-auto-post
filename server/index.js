@@ -3,7 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
 
-const { initDb } = require('./database/db');
+const { connectDB } = require('./database/db');
 const { UPLOAD_DIR } = require('./middleware/upload.middleware');
 const { startScheduler } = require('./services/scheduler.service');
 const { startAiScheduler } = require('./services/aiScheduler.service');
@@ -12,8 +12,6 @@ const linkedinRoutes = require('./routes/linkedin.routes');
 const userRoutes = require('./routes/user.routes');
 const postRoutes = require('./routes/post.routes');
 const devRoutes = require('./routes/dev.routes');
-
-initDb();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -48,8 +46,19 @@ app.use((err, req, res, next) => {
   res.status(500).json({ success: false, message: 'Internal server error.' });
 });
 
-app.listen(PORT, () => {
-  console.log(`✅ Server running at http://localhost:${PORT}`);
-  startScheduler();
-  startAiScheduler();
-});
+async function start() {
+  try {
+    await connectDB();
+  } catch (err) {
+    console.error('❌ Failed to connect to MongoDB:', err.message);
+    process.exit(1);
+  }
+
+  app.listen(PORT, () => {
+    console.log(`✅ Server running at http://localhost:${PORT}`);
+    startScheduler();
+    startAiScheduler();
+  });
+}
+
+start();

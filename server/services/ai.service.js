@@ -57,31 +57,57 @@ function extractJsonArray(text) {
  */
 async function generateCandidatePosts(count = 15) {
   if (!GEMINI_API_KEY) {
-    throw new Error('GEMINI_API_KEY is not set.');
+    throw new Error("GEMINI_API_KEY is not set.");
   }
 
   const cappedCount = Math.min(Number(count) || 15, 15);
 
-  const response = await axios.post(
-    GEMINI_ENDPOINT(GEMINI_MODEL),
-    {
-      contents: [{ role: 'user', parts: [{ text: buildPrompt(cappedCount) }] }],
-      tools: [{ google_search: {} }],
-      generationConfig: { temperature: 0.4 },
-    },
-    {
-      params: { key: GEMINI_API_KEY },
-      timeout: 60000,
-    }
-  );
+  try {
+    console.log("Calling Gemini...");
+    console.time("Gemini Request");
 
-  const parts = response.data?.candidates?.[0]?.content?.parts || [];
-  const text = parts.map((p) => p.text || '').join('\n');
-  const candidates = extractJsonArray(text);
+    const response = await axios.post(
+      GEMINI_ENDPOINT(GEMINI_MODEL),
+      {
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: buildPrompt(cappedCount) }],
+          },
+        ],
+        tools: [{ google_search: {} }],
+        generationConfig: { temperature: 0.4 },
+      },
+      {
+        params: { key: GEMINI_API_KEY },
+        timeout: 180000,
+      }
+    );
 
-  return candidates
-    .filter((c) => c && typeof c.url === 'string' && typeof c.linkedinPost === 'string' && c.linkedinPost.trim())
-    .slice(0, cappedCount);
+    console.timeEnd("Gemini Request");
+    console.log("Gemini responded.");
+
+    const parts = response.data?.candidates?.[0]?.content?.parts || [];
+    const text = parts.map((p) => p.text || "").join("\n");
+    const candidates = extractJsonArray(text);
+
+    return candidates
+      .filter(
+        (c) =>
+          c &&
+          typeof c.url === "string" &&
+          typeof c.linkedinPost === "string" &&
+          c.linkedinPost.trim()
+      )
+      .slice(0, cappedCount);
+  } catch (err) {
+    console.error("========== GEMINI ERROR ==========");
+    console.error("Message:", err.message);
+    console.error("Code:", err.code);
+    console.error("Status:", err.response?.status);
+    console.error("Response:", err.response?.data);
+    throw err;
+  }
 }
 
 module.exports = { generateCandidatePosts };

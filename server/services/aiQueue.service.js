@@ -1,4 +1,4 @@
-const { db } = require('../database/db');
+const Post = require('../models/Post');
 const postService = require('./post.service');
 const authService = require('./auth.service');
 const aiService = require('./ai.service');
@@ -11,26 +11,31 @@ const AI_PUBLISHER_EMAIL = process.env.AI_PUBLISHER_EMAIL;
 
 /**
  * AI-generated posts are still owned by a real app user (the existing
- * `posts.user_id` foreign key + publishPost() require this), so this env
- * var picks which registered user's connected LinkedIn account the
- * automation publishes through. No changes to the users table or auth are
+ * `posts.user_id` reference + publishPost() require this), so this env var
+ * picks which registered user's connected LinkedIn account the automation
+ * publishes through. No changes to the users collection or auth are
  * needed — this just looks an existing user up by email.
  */
-function getPublisherUser() {
-  if (!AI_PUBLISHER_EMAIL) {
-    throw new Error('AI_PUBLISHER_EMAIL is not set — cannot determine which LinkedIn account should auto-publish AI posts.');
-  }
-  const user = authService.findUserByEmail(AI_PUBLISHER_EMAIL);
+const User = require("../models/User");
+
+async function getPublisherUser() {
+
+
+  const users = await User.find({}, "email name");
+
+  const user = await authService.findUserByEmail(AI_PUBLISHER_EMAIL);
+
   if (!user) {
-    throw new Error(`AI_PUBLISHER_EMAIL (${AI_PUBLISHER_EMAIL}) does not match any registered user.`);
+    throw new Error(
+      `AI_PUBLISHER_EMAIL (${AI_PUBLISHER_EMAIL}) does not match any registered user.`
+    );
   }
+
   return user;
 }
 
-function countQueuedAiPosts() {
-  return db
-    .prepare(`SELECT COUNT(*) AS count FROM posts WHERE origin = 'ai' AND status = 'scheduled'`)
-    .get().count;
+async function countQueuedAiPosts() {
+  return Post.countDocuments({ origin: 'ai', status: 'scheduled' });
 }
 
 /**
@@ -40,15 +45,14 @@ function countQueuedAiPosts() {
  * configured interval. If there's no history yet, the first slot is
  * PUBLISH_INTERVAL_MINUTES from now.
  */
-function nextSlot() {
-  const row = db
-    .prepare(`
-      SELECT MAX(scheduled_for) AS latest FROM posts
-      WHERE origin = 'ai' AND status IN ('scheduled', 'published')
-    `)
-    .get();
+async function nextSlot() {
+  const latestPost = await Post.findOne({
+    origin: 'ai',
+    status: { $in: ['scheduled', 'published'] },
+  }).sort({ scheduled_for: -1 });
+
   const now = new Date();
-  const latest = row?.latest ? new Date(row.latest) : null;
+  const latest = latestPost?.scheduled_for || null;
   const base = latest && latest > now ? latest : now;
   return new Date(base.getTime() + PUBLISH_INTERVAL_MINUTES * 60 * 1000);
 }
@@ -66,30 +70,32 @@ function buildContent(candidate) {
 
 /**
  * Inserts one AI-generated post via the existing postService.createPost()
- * (unchanged), then tags it origin='ai' + source_url — the only two new
- * columns added for this feature.
+ * (unchanged), then tags it origin='ai' + source_url — the only two extra
+ * fields this feature adds on top of an ordinary post.
  */
-function createAiPost({ userId, content, scheduledFor, sourceUrl }) {
-  const post = postService.createPost({
+async function createAiPost({ userId, content, scheduledFor, sourceUrl }) {
+  const post = await postService.createPost({
     userId,
     content,
     imageUrl: null,
     status: 'scheduled',
     scheduledFor,
   });
-  db.prepare(`UPDATE posts SET origin = 'ai', source_url = ? WHERE id = ?`).run(sourceUrl, post.id);
-  return postService.findPostById(post.id);
+  post.origin = 'ai';
+  post.source_url = sourceUrl;
+  await post.save();
+  return post;
 }
 
 /**
  * The full generate -> dedupe -> queue cycle: one Gemini call, then for
  * each candidate, an atomic Mongo dedup check, and — if new — an insert
- * into the existing `posts` table as a `scheduled` row. Called by the
- * automatic threshold check (production) and by POST /api/dev/generate-now
- * (development).
+ * into the existing `posts` collection as a `scheduled` document. Called
+ * by the automatic threshold check (production) and by
+ * POST /api/dev/generate-now (development).
  */
 async function generateAndQueuePosts() {
-  const publisher = getPublisherUser();
+  const publisher = await getPublisherUser();
   const candidates = await aiService.generateCandidatePosts(GENERATE_COUNT); // the ONE Gemini call
 
   let queued = 0;
@@ -106,10 +112,10 @@ async function generateAndQueuePosts() {
       continue;
     }
 
-    createAiPost({
+    await createAiPost({
       userId: publisher.id,
       content: buildContent(candidate),
-      scheduledFor: nextSlot().toISOString(),
+      scheduledFor: (await nextSlot()).toISOString(),
       sourceUrl: candidate.url,
     });
 
@@ -126,12 +132,10 @@ async function generateAndQueuePosts() {
  * publishing path.
  */
 async function publishOldestQueuedNow() {
-  const next = db
-    .prepare(`
-      SELECT * FROM posts WHERE origin = 'ai' AND status = 'scheduled'
-      ORDER BY scheduled_for ASC, id ASC LIMIT 1
-    `)
-    .get();
+  const next = await Post.findOne({ origin: 'ai', status: 'scheduled' }).sort({
+    scheduled_for: 1,
+    _id: 1,
+  });
   if (!next) return null;
   return postService.publishPost(next.id);
 }

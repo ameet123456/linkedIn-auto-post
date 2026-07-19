@@ -1,25 +1,24 @@
 const axios = require('axios');
 const { v4: uuidv4 } = require('uuid');
 const linkedinConfig = require('../config/linkedin');
-const { db } = require('../database/db');
+const OAuthState = require('../models/OAuthState');
 
 /**
  * Creates a random, single-use "state" value tied to the logged-in user,
  * stores it, and returns it. This protects the OAuth flow from CSRF and
  * lets the callback know which application user initiated the connection.
  */
-function createOAuthState(userId) {
+async function createOAuthState(userId) {
   const state = uuidv4();
-  db.prepare('INSERT INTO oauth_states (state, user_id) VALUES (?, ?)').run(state, userId);
+  await OAuthState.create({ state, user_id: userId });
   return state;
 }
 
-function consumeOAuthState(state) {
-  const row = db.prepare('SELECT * FROM oauth_states WHERE state = ?').get(state);
-  if (row) {
-    db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state);
-  }
-  return row; // undefined if not found / already used
+async function consumeOAuthState(state) {
+  // findOneAndDelete is atomic — one lookup, deleted as soon as it's read,
+  // same single-use guarantee the old SELECT-then-DELETE pair gave us.
+  const row = await OAuthState.findOneAndDelete({ state });
+  return row; // null if not found / already used
 }
 
 function buildAuthorizationUrl(state) {

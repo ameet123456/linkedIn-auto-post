@@ -5,7 +5,7 @@ let task = null;
 
 async function checkAndGenerate() {
   try {
-    const queued = aiQueueService.countQueuedAiPosts();
+    const queued = await aiQueueService.countQueuedAiPosts();
     if (queued >= aiQueueService.QUEUE_THRESHOLD) return;
 
     console.log(
@@ -16,7 +16,12 @@ async function checkAndGenerate() {
       `AI scheduler: found ${result.candidatesFound} candidates, queued ${result.queued}, skipped ${result.skippedDuplicates} duplicates.`
     );
   } catch (err) {
-    console.error('AI scheduler: generation cycle failed:', err.message);
+    console.error("========== GEMINI ERROR ==========");
+console.error("Message:", err.message);
+console.error("Code:", err.code);
+console.error("Status:", err.response?.status);
+console.error("Data:", err.response?.data);
+console.error("Stack:", err.stack);
   }
 }
 

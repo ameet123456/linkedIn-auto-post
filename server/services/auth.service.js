@@ -1,24 +1,22 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { db } = require('../database/db');
+const mongoose = require('mongoose');
+const User = require('../models/User');
 
 const SALT_ROUNDS = 10;
 
-function findUserByEmail(email) {
-  return db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+async function findUserByEmail(email) {
+  return User.findOne({ email });
 }
 
-function findUserById(id) {
-  return db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+async function findUserById(id) {
+  if (!mongoose.Types.ObjectId.isValid(id)) return null;
+  return User.findById(id);
 }
 
 async function createUser({ name, email, password }) {
   const hashed = await bcrypt.hash(password, SALT_ROUNDS);
-  const stmt = db.prepare(
-    'INSERT INTO users (name, email, password) VALUES (?, ?, ?)'
-  );
-  const result = stmt.run(name, email, hashed);
-  return findUserById(result.lastInsertRowid);
+  return User.create({ name, email, password: hashed });
 }
 
 async function verifyPassword(plainPassword, hashedPassword) {

@@ -1,52 +1,41 @@
-const { db } = require('../database/db');
+const User = require('../models/User');
 
-function saveLinkedInConnection(userId, profile, tokenData) {
+async function saveLinkedInConnection(userId, profile, tokenData) {
   const tokenExpiry = tokenData.expires_in
-    ? new Date(Date.now() + tokenData.expires_in * 1000).toISOString()
+    ? new Date(Date.now() + tokenData.expires_in * 1000)
     : null;
 
-  const stmt = db.prepare(`
-    UPDATE users SET
-      linkedin_id = ?,
-      linkedin_name = ?,
-      linkedin_email = ?,
-      linkedin_picture = ?,
-      access_token = ?,
-      refresh_token = ?,
-      token_expiry = ?,
-      linkedin_connected = 1
-    WHERE id = ?
-  `);
-
-  stmt.run(
-    profile.sub,
-    profile.name,
-    profile.email || null,
-    profile.picture || null,
-    tokenData.access_token,
-    tokenData.refresh_token || null,
-    tokenExpiry,
-    userId
+  return User.findByIdAndUpdate(
+    userId,
+    {
+      linkedin_id: profile.sub,
+      linkedin_name: profile.name,
+      linkedin_email: profile.email || null,
+      linkedin_picture: profile.picture || null,
+      access_token: tokenData.access_token,
+      refresh_token: tokenData.refresh_token || null,
+      token_expiry: tokenExpiry,
+      linkedin_connected: true,
+    },
+    { new: true }
   );
-
-  return db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
 }
 
-function disconnectLinkedIn(userId) {
-  const stmt = db.prepare(`
-    UPDATE users SET
-      linkedin_id = NULL,
-      linkedin_name = NULL,
-      linkedin_email = NULL,
-      linkedin_picture = NULL,
-      access_token = NULL,
-      refresh_token = NULL,
-      token_expiry = NULL,
-      linkedin_connected = 0
-    WHERE id = ?
-  `);
-  stmt.run(userId);
-  return db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+async function disconnectLinkedIn(userId) {
+  return User.findByIdAndUpdate(
+    userId,
+    {
+      linkedin_id: null,
+      linkedin_name: null,
+      linkedin_email: null,
+      linkedin_picture: null,
+      access_token: null,
+      refresh_token: null,
+      token_expiry: null,
+      linkedin_connected: false,
+    },
+    { new: true }
+  );
 }
 
 module.exports = { saveLinkedInConnection, disconnectLinkedIn };

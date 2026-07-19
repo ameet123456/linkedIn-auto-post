@@ -18,7 +18,7 @@ async function register(req, res) {
       return res.status(400).json({ success: false, message: 'Password must be at least 6 characters.' });
     }
 
-    const existing = authService.findUserByEmail(email.toLowerCase().trim());
+    const existing = await authService.findUserByEmail(email.toLowerCase().trim());
     if (existing) {
       return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
     }
@@ -52,7 +52,7 @@ async function login(req, res) {
       return res.status(400).json({ success: false, message: 'Email and password are required.' });
     }
 
-    const user = authService.findUserByEmail(email.toLowerCase().trim());
+    const user = await authService.findUserByEmail(email.toLowerCase().trim());
     if (!user) {
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
@@ -82,12 +82,17 @@ function logout(req, res) {
   return res.json({ success: true, message: 'Logged out successfully.' });
 }
 
-function me(req, res) {
-  const user = authService.findUserById(req.user.id);
-  if (!user) {
-    return res.status(404).json({ success: false, message: 'User not found.' });
+async function me(req, res) {
+  try {
+    const user = await authService.findUserById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+    return res.json({ success: true, user: authService.toPublicUser(user) });
+  } catch (err) {
+    console.error('me error:', err);
+    return res.status(500).json({ success: false, message: 'Could not load your profile.' });
   }
-  return res.json({ success: true, user: authService.toPublicUser(user) });
 }
 
 module.exports = { register, login, logout, me };

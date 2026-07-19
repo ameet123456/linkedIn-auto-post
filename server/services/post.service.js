@@ -1,81 +1,66 @@
 const path = require('path');
 const fs = require('fs');
-const { db } = require('../database/db');
+const mongoose = require('mongoose');
+const Post = require('../models/Post');
 const authService = require('./auth.service');
 const linkedinService = require('./linkedin.service');
 const { UPLOAD_DIR } = require('../middleware/upload.middleware');
 
-function createPost({ userId, content, imageUrl, status, scheduledFor }) {
-  const stmt = db.prepare(`
-    INSERT INTO posts (user_id, content, image_url, status, scheduled_for)
-    VALUES (?, ?, ?, ?, ?)
-  `);
-  const result = stmt.run(userId, content, imageUrl || null, status, scheduledFor || null);
-  return findPostById(result.lastInsertRowid);
+async function createPost({ userId, content, imageUrl, status, scheduledFor }) {
+  return Post.create({
+    user_id: userId,
+    content,
+    image_url: imageUrl || null,
+    status,
+    scheduled_for: scheduledFor || null,
+  });
 }
 
-function findPostById(id) {
-  return db.prepare('SELECT * FROM posts WHERE id = ?').get(id);
+async function findPostById(id) {
+  if (!mongoose.Types.ObjectId.isValid(id)) return null;
+  return Post.findById(id);
 }
 
-function findPostByIdForUser(id, userId) {
-  return db.prepare('SELECT * FROM posts WHERE id = ? AND user_id = ?').get(id, userId);
+async function findPostByIdForUser(id, userId) {
+  if (!mongoose.Types.ObjectId.isValid(id)) return null;
+  return Post.findOne({ _id: id, user_id: userId });
 }
 
-function listPostsForUser(userId) {
-  return db
-    .prepare('SELECT * FROM posts WHERE user_id = ? ORDER BY COALESCE(scheduled_for, created_at) DESC, id DESC')
-    .all(userId);
+/**
+ * ORDER BY COALESCE(scheduled_for, created_at) DESC, id DESC — same
+ * ordering the old SQL used, just done in application code since "sort by
+ * whichever of these two date fields is set" doesn't map onto a single
+ * Mongo index sort. Per-user post counts are small, so this is cheap.
+ */
+async function listPostsForUser(userId) {
+  const posts = await Post.find({ user_id: userId });
+  return posts.slice().sort((a, b) => {
+    const aTime = (a.scheduled_for || a.created_at).getTime();
+    const bTime = (b.scheduled_for || b.created_at).getTime();
+    if (bTime !== aTime) return bTime - aTime;
+    return b.id.localeCompare(a.id);
+  });
 }
 
-function listDuePosts() {
-  // status = scheduled AND scheduled_for <= now
-  //
-  // scheduled_for is stored as a full ISO 8601 UTC string (e.g.
-  // "2026-07-12T10:30:00.000Z", produced by JS's Date#toISOString()).
-  // SQLite's datetime('now') instead returns its own normalized format
-  // ("2026-07-12 10:30:00" — space separator, no 'Z', no milliseconds).
-  // A raw `scheduled_for <= datetime('now')` is a plain TEXT comparison,
-  // and the literal "T" byte in the ISO string sorts after the space in
-  // SQLite's format, so it silently returns wrong results (posts can look
-  // "not due" even when they're overdue) instead of erroring.
-  //
-  // Wrapping BOTH sides in SQLite's datetime() normalizes them to the same
-  // "YYYY-MM-DD HH:MM:SS" UTC representation before comparing, so the
-  // comparison is always correct regardless of which exact ISO 8601
-  // variant scheduled_for was written in. This is the one place due-ness
-  // is decided, so fixing the comparison here is enough — no other query
-  // needs to change.
-  return db
-    .prepare(`
-      SELECT * FROM posts
-      WHERE status = 'scheduled' AND datetime(scheduled_for) <= datetime('now')
-    `)
-    .all();
+async function listDuePosts() {
+  // status = 'scheduled' AND scheduled_for <= now. scheduled_for is a real
+  // BSON Date now (it used to be a hand-normalized ISO-vs-SQLite-datetime
+  // comparison problem — Mongo's native Date comparison sidesteps that
+  // entire class of bug).
+  return Post.find({ status: 'scheduled', scheduled_for: { $lte: new Date() } });
 }
 
-function updatePostStatus(id, fields) {
-  const current = findPostById(id);
+async function updatePostStatus(id, fields) {
+  const current = await findPostById(id);
   if (!current) return null;
 
-  const next = {
-    status: fields.status ?? current.status,
-    linkedin_post_id: fields.linkedin_post_id ?? current.linkedin_post_id,
-    published_at: fields.published_at ?? current.published_at,
-    error_message: fields.error_message === undefined ? current.error_message : fields.error_message,
-  };
+  current.status = fields.status ?? current.status;
+  current.linkedin_post_id = fields.linkedin_post_id ?? current.linkedin_post_id;
+  current.published_at = fields.published_at ?? current.published_at;
+  current.error_message = fields.error_message === undefined ? current.error_message : fields.error_message;
 
-  db.prepare(`
-    UPDATE posts SET
-      status = ?,
-      linkedin_post_id = ?,
-      published_at = ?,
-      error_message = ?,
-      updated_at = datetime('now')
-    WHERE id = ?
-  `).run(next.status, next.linkedin_post_id, next.published_at, next.error_message, id);
-
-  return findPostById(id);
+  await current.save();
+  return current;
 }
 
 function toPublicPost(post) {
@@ -115,8 +100,8 @@ function toPublicPost(post) {
  * - Omitting scheduledFor leaves an already-scheduled post's schedule alone
  *   and leaves an already-draft post as 'draft'.
  */
-function updatePostFields(id, { content, imageUrl, imageProvided, scheduledFor, scheduledForProvided }) {
-  const current = findPostById(id);
+async function updatePostFields(id, { content, imageUrl, imageProvided, scheduledFor, scheduledForProvided }) {
+  const current = await findPostById(id);
   if (!current) return null;
 
   let nextStatus = current.status;
@@ -135,41 +120,32 @@ function updatePostFields(id, { content, imageUrl, imageProvided, scheduledFor, 
     nextErrorMessage = null;
   }
 
-  const nextContent = content !== undefined ? content : current.content;
-  const nextImageUrl = imageProvided ? imageUrl : current.image_url;
+  current.content = content !== undefined ? content : current.content;
+  current.image_url = imageProvided ? imageUrl : current.image_url;
+  current.status = nextStatus;
+  current.scheduled_for = nextScheduledFor;
+  current.error_message = nextErrorMessage;
 
-  db.prepare(`
-    UPDATE posts SET
-      content = ?,
-      image_url = ?,
-      status = ?,
-      scheduled_for = ?,
-      error_message = ?,
-      updated_at = datetime('now')
-    WHERE id = ?
-  `).run(nextContent, nextImageUrl, nextStatus, nextScheduledFor, nextErrorMessage, id);
-
-  return findPostById(id);
+  await current.save();
+  return current;
 }
 
 /**
  * Scheduled -> Draft. Does not delete anything, only clears the schedule.
  */
-function cancelSchedule(id) {
-  db.prepare(`
-    UPDATE posts SET
-      status = 'draft',
-      scheduled_for = NULL,
-      updated_at = datetime('now')
-    WHERE id = ?
-  `).run(id);
-  return findPostById(id);
+async function cancelSchedule(id) {
+  const current = await findPostById(id);
+  if (!current) return null;
+  current.status = 'draft';
+  current.scheduled_for = null;
+  await current.save();
+  return current;
 }
 
-function deletePost(id) {
-  const post = findPostById(id);
+async function deletePost(id) {
+  const post = await findPostById(id);
   if (!post) return null;
-  db.prepare('DELETE FROM posts WHERE id = ?').run(id);
+  await Post.deleteOne({ _id: id });
   return post;
 }
 
@@ -183,12 +159,12 @@ function deletePost(id) {
  * and updates the post to "published" or "failed" based on the outcome.
  */
 async function publishPost(postId) {
-  const post = findPostById(postId);
+  const post = await findPostById(postId);
   if (!post) {
     throw new Error(`Post ${postId} not found`);
   }
 
-  const user = authService.findUserById(post.user_id);
+  const user = await authService.findUserById(post.user_id);
 
   if (!user || !user.linkedin_connected || !user.access_token || !user.linkedin_id) {
     return updatePostStatus(postId, {
@@ -204,7 +180,7 @@ async function publishPost(postId) {
     });
   }
 
-  updatePostStatus(postId, { status: 'publishing' });
+  await updatePostStatus(postId, { status: 'publishing' });
 
   const imageAbsolutePath = post.image_url
     ? path.join(UPLOAD_DIR, path.basename(post.image_url))
@@ -232,7 +208,7 @@ async function publishPost(postId) {
     return updatePostStatus(postId, {
       status: 'published',
       linkedin_post_id: linkedinPostId,
-      published_at: new Date().toISOString(),
+      published_at: new Date(),
       error_message: null,
     });
   } catch (err) {

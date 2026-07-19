@@ -9,7 +9,7 @@ const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
  * Requires an authenticated app user. Returns the LinkedIn authorization
  * URL the frontend should redirect the browser to.
  */
-function connect(req, res) {
+async function connect(req, res) {
   if (!process.env.LINKEDIN_CLIENT_ID || !process.env.LINKEDIN_CLIENT_SECRET) {
     return res.status(500).json({
       success: false,
@@ -17,9 +17,14 @@ function connect(req, res) {
     });
   }
 
-  const state = linkedinService.createOAuthState(req.user.id);
-  const url = linkedinService.buildAuthorizationUrl(state);
-  return res.json({ success: true, url });
+  try {
+    const state = await linkedinService.createOAuthState(req.user.id);
+    const url = linkedinService.buildAuthorizationUrl(state);
+    return res.json({ success: true, url });
+  } catch (err) {
+    console.error('LinkedIn connect error:', err);
+    return res.status(500).json({ success: false, message: 'Could not start LinkedIn connection. Please try again.' });
+  }
 }
 
 /**
@@ -39,7 +44,7 @@ async function callback(req, res) {
     return res.redirect(`${CLIENT_URL}/dashboard?linkedin_error=${encodeURIComponent('Missing authorization code or state.')}`);
   }
 
-  const stateRow = linkedinService.consumeOAuthState(state);
+  const stateRow = await linkedinService.consumeOAuthState(state);
   if (!stateRow) {
     return res.redirect(`${CLIENT_URL}/dashboard?linkedin_error=${encodeURIComponent('Invalid or expired authorization state. Please try connecting again.')}`);
   }
@@ -48,7 +53,7 @@ async function callback(req, res) {
     const tokenData = await linkedinService.exchangeCodeForToken(code);
     const profile = await linkedinService.fetchLinkedInProfile(tokenData.access_token);
 
-    userService.saveLinkedInConnection(stateRow.user_id, profile, tokenData);
+    await userService.saveLinkedInConnection(stateRow.user_id, profile, tokenData);
 
     return res.redirect(`${CLIENT_URL}/dashboard?linkedin_success=1`);
   } catch (err) {
@@ -60,13 +65,18 @@ async function callback(req, res) {
 /**
  * POST /api/linkedin/disconnect
  */
-function disconnect(req, res) {
-  const user = userService.disconnectLinkedIn(req.user.id);
-  return res.json({
-    success: true,
-    message: 'LinkedIn account disconnected.',
-    user: authService.toPublicUser(user),
-  });
+async function disconnect(req, res) {
+  try {
+    const user = await userService.disconnectLinkedIn(req.user.id);
+    return res.json({
+      success: true,
+      message: 'LinkedIn account disconnected.',
+      user: authService.toPublicUser(user),
+    });
+  } catch (err) {
+    console.error('LinkedIn disconnect error:', err);
+    return res.status(500).json({ success: false, message: 'Could not disconnect your LinkedIn account.' });
+  }
 }
 
 module.exports = { connect, callback, disconnect };

@@ -30,7 +30,7 @@ function assertLinkedInConnected(user) {
 async function publishNow(req, res) {
   try {
     const { content } = req.body;
-    const user = authService.findUserById(req.user.id);
+    const user = await authService.findUserById(req.user.id);
 
     const connectionError = assertLinkedInConnected(user);
     if (connectionError) {
@@ -43,7 +43,7 @@ async function publishNow(req, res) {
       return res.status(400).json({ success: false, message: 'Post content cannot be empty.' });
     }
 
-    const post = postService.createPost({
+    const post = await postService.createPost({
       userId: req.user.id,
       content: content.trim(),
       imageUrl: publicImageUrl(req.file?.filename),
@@ -74,7 +74,7 @@ async function publishNow(req, res) {
 async function schedule(req, res) {
   try {
     const { content, scheduled_for } = req.body;
-    const user = authService.findUserById(req.user.id);
+    const user = await authService.findUserById(req.user.id);
 
     const connectionError = assertLinkedInConnected(user);
     if (connectionError) {
@@ -103,7 +103,7 @@ async function schedule(req, res) {
       return res.status(400).json({ success: false, message: 'Scheduled time must be in the future.' });
     }
 
-    const post = postService.createPost({
+    const post = await postService.createPost({
       userId: req.user.id,
       content: content.trim(),
       imageUrl: publicImageUrl(req.file?.filename),
@@ -125,9 +125,9 @@ async function schedule(req, res) {
 /**
  * GET /api/posts — only the logged-in user's posts
  */
-function getPosts(req, res) {
+async function getPosts(req, res) {
   try {
-    const posts = postService.listPostsForUser(req.user.id);
+    const posts = await postService.listPostsForUser(req.user.id);
     return res.json({ success: true, posts: posts.map(postService.toPublicPost) });
   } catch (err) {
     console.error('getPosts error:', err);
@@ -140,7 +140,7 @@ function getPosts(req, res) {
  */
 async function retry(req, res) {
   try {
-    const post = postService.findPostByIdForUser(req.params.id, req.user.id);
+    const post = await postService.findPostByIdForUser(req.params.id, req.user.id);
     if (!post) {
       return res.status(404).json({ success: false, message: 'Post not found.' });
     }
@@ -167,9 +167,9 @@ async function retry(req, res) {
 /**
  * GET /api/posts/:id — single post, used to prefill the Compose page for editing
  */
-function getPostById(req, res) {
+async function getPostById(req, res) {
   try {
-    const post = postService.findPostByIdForUser(req.params.id, req.user.id);
+    const post = await postService.findPostByIdForUser(req.params.id, req.user.id);
     if (!post) {
       return res.status(404).json({ success: false, message: 'Post not found.' });
     }
@@ -185,7 +185,7 @@ function getPostById(req, res) {
  * multipart/form-data: content, image?
  * A draft never talks to LinkedIn — everything happens locally.
  */
-function saveDraft(req, res) {
+async function saveDraft(req, res) {
   try {
     const { content } = req.body;
     const trimmed = (content || '').trim();
@@ -194,7 +194,7 @@ function saveDraft(req, res) {
       return res.status(400).json({ success: false, message: 'Add some content or an image before saving a draft.' });
     }
 
-    const post = postService.createPost({
+    const post = await postService.createPost({
       userId: req.user.id,
       content: trimmed,
       imageUrl: publicImageUrl(req.file?.filename),
@@ -220,9 +220,9 @@ function saveDraft(req, res) {
  * Edits a draft/scheduled/failed post's content, image, and/or schedule.
  * Never contacts LinkedIn — publishing only ever happens via publishPost().
  */
-function updatePost(req, res) {
+async function updatePost(req, res) {
   try {
-    const post = postService.findPostByIdForUser(req.params.id, req.user.id);
+    const post = await postService.findPostByIdForUser(req.params.id, req.user.id);
     if (!post) {
       if (req.file) removeUploadedFile(req.file.filename);
       return res.status(404).json({ success: false, message: 'Post not found.' });
@@ -271,7 +271,7 @@ function updatePost(req, res) {
       if (post.image_url) removeUploadedFile(path.basename(post.image_url));
     }
 
-    const updated = postService.updatePostFields(post.id, {
+    const updated = await postService.updatePostFields(post.id, {
       content: content !== undefined ? content.trim() : undefined,
       imageUrl: nextImageUrl,
       imageProvided,
@@ -298,7 +298,7 @@ function updatePost(req, res) {
  */
 async function publishExisting(req, res) {
   try {
-    const post = postService.findPostByIdForUser(req.params.id, req.user.id);
+    const post = await postService.findPostByIdForUser(req.params.id, req.user.id);
     if (!post) {
       return res.status(404).json({ success: false, message: 'Post not found.' });
     }
@@ -306,7 +306,7 @@ async function publishExisting(req, res) {
       return res.status(400).json({ success: false, message: `A ${post.status} post cannot be published again.` });
     }
 
-    const user = authService.findUserById(req.user.id);
+    const user = await authService.findUserById(req.user.id);
     const connectionError = assertLinkedInConnected(user);
     if (connectionError) {
       return res.status(400).json({ success: false, message: connectionError });
@@ -331,9 +331,9 @@ async function publishExisting(req, res) {
 /**
  * POST /api/posts/:id/cancel — scheduled -> draft. Never deletes the post.
  */
-function cancel(req, res) {
+async function cancel(req, res) {
   try {
-    const post = postService.findPostByIdForUser(req.params.id, req.user.id);
+    const post = await postService.findPostByIdForUser(req.params.id, req.user.id);
     if (!post) {
       return res.status(404).json({ success: false, message: 'Post not found.' });
     }
@@ -341,7 +341,7 @@ function cancel(req, res) {
       return res.status(400).json({ success: false, message: 'Only scheduled posts can be cancelled.' });
     }
 
-    const updated = postService.cancelSchedule(post.id);
+    const updated = await postService.cancelSchedule(post.id);
     return res.json({
       success: true,
       message: 'Schedule cancelled. Post moved to drafts.',
@@ -356,9 +356,9 @@ function cancel(req, res) {
 /**
  * DELETE /api/posts/:id — used by Draft and Failed cards.
  */
-function remove(req, res) {
+async function remove(req, res) {
   try {
-    const post = postService.findPostByIdForUser(req.params.id, req.user.id);
+    const post = await postService.findPostByIdForUser(req.params.id, req.user.id);
     if (!post) {
       return res.status(404).json({ success: false, message: 'Post not found.' });
     }
@@ -367,7 +367,7 @@ function remove(req, res) {
     }
 
     if (post.image_url) removeUploadedFile(path.basename(post.image_url));
-    postService.deletePost(post.id);
+    await postService.deletePost(post.id);
 
     return res.json({ success: true, message: 'Post deleted.' });
   } catch (err) {

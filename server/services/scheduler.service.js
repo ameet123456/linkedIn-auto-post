@@ -6,7 +6,7 @@ let task = null;
 async function runDueScheduledPosts() {
   let duePosts;
   try {
-    duePosts = postService.listDuePosts();
+    duePosts = await postService.listDuePosts();
   } catch (err) {
     console.error('Scheduler: failed to query due posts:', err);
     return;
@@ -19,7 +19,7 @@ async function runDueScheduledPosts() {
     } catch (err) {
       // publishPost() already catches LinkedIn/API errors internally and
       // marks the post 'failed'; this only catches unexpected crashes
-      // (e.g. a SQLite failure) so one bad post can't kill the whole run.
+      // (e.g. a database failure) so one bad post can't kill the whole run.
       console.error(`Scheduler: unexpected error publishing post ${post.id}:`, err);
     }
   }
