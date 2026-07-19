@@ -87,19 +87,25 @@ async function generateCandidatePosts(count = 15) {
     console.timeEnd("Gemini Request");
     console.log("Gemini responded.");
 
-    const parts = response.data?.candidates?.[0]?.content?.parts || [];
-    const text = parts.map((p) => p.text || "").join("\n");
-    const candidates = extractJsonArray(text);
+const parts = response.data?.candidates?.[0]?.content?.parts || [];
+const text = parts.map((p) => p.text || "").join("\n");
 
-    return candidates
-      .filter(
-        (c) =>
-          c &&
-          typeof c.url === "string" &&
-          typeof c.linkedinPost === "string" &&
-          c.linkedinPost.trim()
-      )
-      .slice(0, cappedCount);
+// 👇 Debug: print the exact response from Gemini
+console.log("========== GEMINI RAW RESPONSE ==========");
+console.log(text);
+console.log("=========================================");
+
+const candidates = extractJsonArray(text);
+
+return candidates
+  .filter(
+    (c) =>
+      c &&
+      typeof c.url === "string" &&
+      typeof c.linkedinPost === "string" &&
+      c.linkedinPost.trim()
+  )
+  .slice(0, cappedCount);
   } catch (err) {
     console.error("========== GEMINI ERROR ==========");
     console.error("Message:", err.message);

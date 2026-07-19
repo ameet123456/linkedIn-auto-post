@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'https://linkedin-auto-post-s8uz.onrender.com/api';
 
 // Backend origin without the trailing /api — used to build absolute URLs
 // for statically served files like /uploads/<image>.
