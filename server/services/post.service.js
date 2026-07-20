@@ -43,11 +43,10 @@ async function listPostsForUser(userId) {
 }
 
 async function listDuePosts() {
-  // status = 'scheduled' AND scheduled_for <= now. scheduled_for is a real
-  // BSON Date now (it used to be a hand-normalized ISO-vs-SQLite-datetime
-  // comparison problem — Mongo's native Date comparison sidesteps that
-  // entire class of bug).
-  return Post.find({ status: 'scheduled', scheduled_for: { $lte: new Date() } });
+  return Post.find({
+    status: "scheduled",
+    scheduled_for: { $lte: new Date() },
+  }).sort({ scheduled_for: 1 });
 }
 
 async function updatePostStatus(id, fields) {
@@ -233,6 +232,18 @@ function describeLinkedInError(err) {
   return err.message || 'An unexpected error occurred while publishing to LinkedIn.';
 }
 
+async function reschedulePost(postId, scheduledFor) {
+  const post = await findPostById(postId);
+
+  if (!post) return null;
+
+  post.scheduled_for = scheduledFor;
+
+  await post.save();
+
+  return post;
+}
+
 module.exports = {
   createPost,
   findPostById,
@@ -245,4 +256,5 @@ module.exports = {
   deletePost,
   toPublicPost,
   publishPost,
+  reschedulePost,
 };

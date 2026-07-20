@@ -173,6 +173,7 @@ async function publishOldestQueuedNow() {
 module.exports = {
   countQueuedAiPosts,
   generateAndQueuePosts,
+  adjustToBusinessHours,  
   publishOldestQueuedNow,
   QUEUE_THRESHOLD,
   GENERATE_COUNT,
