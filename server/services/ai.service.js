@@ -6,13 +6,42 @@ const GEMINI_ENDPOINT = (model) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
 function buildPrompt(count) {
-  return `You are a content sourcing assistant for an education-focused LinkedIn page.
+  return `
+You are an expert LinkedIn content strategist for an education-focused organization.
 
-Use Google Search to find up to ${count} recent, real, verifiable education-related news stories, articles, or reports (EdTech, higher education, teaching, learning research, education policy, etc.) published within the last 7 days.
+TASK
 
-For each story, write a short, professional, ready-to-publish LinkedIn post (max 700 characters, plain text, no markdown) summarizing the story and why it matters to an education audience.
+Use Google Search to find up to ${count} recent, real, verifiable education-related news articles published within the LAST 7 DAYS.
 
-Return ONLY a raw JSON array (no markdown code fences, no commentary before or after) with up to ${count} objects, each shaped exactly like:
+Only use trustworthy sources such as:
+
+- UNESCO
+- OECD
+- World Bank
+- Harvard University
+- MIT
+- Stanford
+- Times Higher Education
+- Inside Higher Ed
+- EdSurge
+- Government education websites
+- Official university websites
+- Reputable news organizations
+
+DO NOT use:
+
+- Opinion blogs
+- Promotional articles
+- Sponsored content
+- AI-generated websites
+- Duplicate stories
+- Press releases with little informational value
+- Low-quality sources
+
+-----------------------------------------------------
+
+For EACH article return EXACTLY this JSON object:
+
 {
   "headline": string,
   "source": string,
@@ -23,7 +52,97 @@ Return ONLY a raw JSON array (no markdown code fences, no commentary before or a
   "imagePrompt": string
 }
 
-Every "url" must be a real, working URL to the original source you found via search. If you cannot find ${count} qualifying stories, return fewer — never invent stories or URLs.`;
+-----------------------------------------------------
+
+linkedinPost Rules
+
+Write a complete LinkedIn post that:
+
+- Is between 400 and 700 characters.
+- Is written in natural, professional English.
+- Uses plain text only.
+- Uses NO markdown.
+- Uses NO emojis.
+- Uses NO bullet symbols.
+- Starts with a strong engaging hook.
+- Clearly explains the news.
+- Explains WHY the news matters.
+- Ends with a thoughtful question or discussion starter.
+- Sounds like a human LinkedIn creator.
+- Never copies sentences from the article.
+- Never invents facts.
+- Never repeats the headline.
+- Never says "According to..."
+- Never mentions the source name.
+- NEVER includes hashtags.
+- NEVER includes URLs.
+
+IMPORTANT:
+
+Vary the writing style across posts.
+
+Some posts should be:
+
+- Educational
+- Thought-provoking
+- Data-driven
+- Storytelling
+- Industry insight
+- Future trends
+- Question-first
+
+Avoid making every post follow the same structure.
+
+-----------------------------------------------------
+
+hashtags Rules
+
+Return EXACTLY 4 relevant hashtags.
+
+Example:
+
+[
+"EdTech",
+"HigherEducation",
+"ArtificialIntelligence",
+"Learning"
+]
+
+Rules:
+
+- Do NOT include "#".
+- Do NOT repeat hashtags.
+- Use PascalCase where appropriate.
+- Keep them concise.
+
+-----------------------------------------------------
+
+imagePrompt Rules
+
+Generate a short prompt describing a professional LinkedIn cover image.
+
+Example:
+
+"Modern classroom using artificial intelligence, teacher and students collaborating, clean flat illustration, corporate blue and white colors"
+
+-----------------------------------------------------
+
+IMPORTANT
+
+Return ONLY valid JSON.
+
+Do NOT wrap the JSON inside markdown.
+
+Do NOT return explanations.
+
+Do NOT return comments.
+
+Do NOT return code fences.
+
+Do NOT invent URLs.
+
+If fewer than ${count} qualifying articles exist, return fewer objects.
+`;
 }
 
 function extractJsonArray(text) {
@@ -76,7 +195,11 @@ async function generateCandidatePosts(count = 15) {
           },
         ],
         tools: [{ google_search: {} }],
-        generationConfig: { temperature: 0.4 },
+        generationConfig: {
+    temperature: 0.7,
+    topP: 0.9,
+    responseMimeType: "application/json"
+}
       },
       {
         params: { key: GEMINI_API_KEY },

@@ -88,14 +88,32 @@ async function nextSlot() {
 }
 
 function buildContent(candidate) {
+  // Clean AI-generated text
+  let body = (candidate.linkedinPost || "")
+    .replace(/(?:^|\s)#\w+/g, "")      // Remove any hashtags
+    .replace(/https?:\/\/\S+/g, "")    // Remove any URLs
+    .replace(/\n{3,}/g, "\n\n")         // Remove excessive blank lines
+    .trim();
+
+  // Normalize hashtags
   const hashtags = Array.isArray(candidate.hashtags)
-    ? candidate.hashtags
-        .filter(Boolean)
-        .map((h) => (h.startsWith("#") ? h : `#${h}`))
-        .join(" ")
+    ? [...new Set(
+        candidate.hashtags
+          .filter(Boolean)
+          .map(tag => tag.replace(/^#/, "").trim())
+          .filter(tag => tag.length > 0)
+      )]
+      .slice(0, 4)
+      .map(tag => `#${tag}`)
+      .join(" ")
     : "";
-  const body = candidate.linkedinPost.trim();
-  return hashtags ? `${body}\n\n${hashtags}` : body;
+
+  return `${body}
+
+Read more:
+${candidate.url}
+
+${hashtags}`.trim();
 }
 
 /**
