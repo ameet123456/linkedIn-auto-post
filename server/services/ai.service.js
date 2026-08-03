@@ -1,7 +1,7 @@
-const axios = require('axios');
+const axios = require("axios");
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 const GEMINI_ENDPOINT = (model) =>
   `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
@@ -133,48 +133,147 @@ Every object MUST be:
 LINKEDIN POST RULES
 ====================================================
 
-Write a COMPLETE LinkedIn post.
+Write ONE complete LinkedIn post for each news article.
 
 Length:
-400–700 characters.
+500–900 characters.
 
-The post should:
+The writing should sound like an experienced education leader sharing insights on LinkedIn.
 
-• Begin with an engaging hook.
-• Explain the news naturally.
-• Explain why it matters.
-• End with a thoughtful takeaway or question.
-• Sound conversational and professional.
-• Read like an experienced LinkedIn creator.
+The post MUST feel human, conversational, and easy to read.
 
-DO NOT:
+----------------------------------------------------
+MANDATORY STRUCTURE
+----------------------------------------------------
 
-- Mention the publication name.
-- Say "According to..."
-- Repeat the headline.
-- Copy sentences from the article.
-- Invent facts.
-- Include hashtags.
-- Include URLs.
-- Use markdown.
-- Use emojis.
-- Use bullet symbols.
+Follow EXACTLY this structure:
 
-Every post MUST have a different writing style.
+Paragraph 1
+- Start with a strong hook.
+- Maximum 2 short sentences.
+
+(blank line)
+
+Paragraph 2
+- Explain what happened.
+- Maximum 2 short sentences.
+
+(blank line)
+
+Paragraph 3
+- Explain why this matters for students, educators, institutions or the education ecosystem.
+- Maximum 2 short sentences.
+
+(blank line)
+
+Paragraph 4
+- Share one professional insight, lesson or future implication.
+- Maximum 2 short sentences.
+
+(blank line)
+
+Paragraph 5
+- End with ONE thoughtful discussion question.
+
+There MUST be exactly one blank line between every paragraph.
+
+Never return one large block of text.
+
+----------------------------------------------------
+WRITING STYLE
+----------------------------------------------------
+
+The writing should feel like a genuine LinkedIn creator.
+
+Use:
+
+- Short sentences
+- Natural language
+- Professional tone
+- Active voice
+- Human vocabulary
+
+Avoid:
+
+- Academic writing
+- Corporate jargon
+- Long explanations
+- Repetitive wording
+- Generic motivational phrases
+
+Every generated post should have a different personality.
 
 Rotate naturally between:
 
 - Educational
+- Industry Insight
 - Analytical
+- Future Trends
 - Storytelling
 - Opinion
-- Future Trends
-- Data-driven
-- Industry Insight
 - Question-first
+- Data-driven
 
-Avoid making every post follow the same template.
+Do NOT follow the same template every time.
 
+----------------------------------------------------
+STRICTLY FORBIDDEN
+----------------------------------------------------
+
+Never include:
+
+- URLs
+- Hyperlinks
+- Website names
+- Publication names
+- "According to..."
+- "Read more"
+- "Learn more"
+- "Source:"
+- "Reference:"
+- "Click here"
+- "Full article"
+- Markdown
+- Emojis
+- Bullet points
+- Numbered lists
+- Hashtags inside linkedinPost
+
+Never repeat the article headline.
+
+Never copy sentences from the article.
+
+Never invent facts.
+
+The post must be completely self-contained.
+
+Readers should understand the complete context without visiting another website.
+
+----------------------------------------------------
+QUALITY CHECK
+----------------------------------------------------
+
+Before returning each linkedinPost verify that:
+
+✓ It has exactly 5 paragraphs.
+
+✓ Every paragraph is separated by one blank line.
+
+✓ No paragraph contains more than 2 sentences.
+
+✓ Every sentence contains fewer than 25 words.
+
+✓ There are NO URLs.
+
+✓ There is NO "Read more".
+
+✓ There is NO "According to".
+
+✓ There are NO hashtags.
+
+✓ It reads naturally on LinkedIn mobile.
+
+If any rule is violated, rewrite the post before returning it.
 ====================================================
 HASHTAGS
 ====================================================
@@ -233,15 +332,21 @@ IMPORTANT
 function extractJsonArray(text) {
   if (!text) return [];
   let cleaned = text.trim();
-  cleaned = cleaned.replace(/^```(?:json)?/i, '').replace(/```\s*$/i, '').trim();
-  const start = cleaned.indexOf('[');
-  const end = cleaned.lastIndexOf(']');
+  cleaned = cleaned
+    .replace(/^```(?:json)?/i, "")
+    .replace(/```\s*$/i, "")
+    .trim();
+  const start = cleaned.indexOf("[");
+  const end = cleaned.lastIndexOf("]");
   if (start === -1 || end === -1 || end < start) return [];
   try {
     const parsed = JSON.parse(cleaned.slice(start, end + 1));
     return Array.isArray(parsed) ? parsed : [];
   } catch (err) {
-    console.error('ai.service: failed to parse Gemini JSON output:', err.message);
+    console.error(
+      "ai.service: failed to parse Gemini JSON output:",
+      err.message
+    );
     return [];
   }
 }
@@ -281,9 +386,9 @@ async function generateCandidatePosts(count = 15) {
         ],
         tools: [{ google_search: {} }],
         generationConfig: {
-    temperature: 0.7,
-    topP: 0.9,
-}
+          temperature: 0.7,
+          topP: 0.9,
+        },
       },
       {
         params: { key: GEMINI_API_KEY },
@@ -294,25 +399,25 @@ async function generateCandidatePosts(count = 15) {
     console.timeEnd("Gemini Request");
     console.log("Gemini responded.");
 
-const parts = response.data?.candidates?.[0]?.content?.parts || [];
-const text = parts.map((p) => p.text || "").join("\n");
+    const parts = response.data?.candidates?.[0]?.content?.parts || [];
+    const text = parts.map((p) => p.text || "").join("\n");
 
-// 👇 Debug: print the exact response from Gemini
-console.log("========== GEMINI RAW RESPONSE ==========");
-console.log(text);
-console.log("=========================================");
+    // 👇 Debug: print the exact response from Gemini
+    console.log("========== GEMINI RAW RESPONSE ==========");
+    console.log(text);
+    console.log("=========================================");
 
-const candidates = extractJsonArray(text);
+    const candidates = extractJsonArray(text);
 
-return candidates
-  .filter(
-    (c) =>
-      c &&
-      typeof c.url === "string" &&
-      typeof c.linkedinPost === "string" &&
-      c.linkedinPost.trim()
-  )
-  .slice(0, cappedCount);
+    return candidates
+      .filter(
+        (c) =>
+          c &&
+          typeof c.url === "string" &&
+          typeof c.linkedinPost === "string" &&
+          c.linkedinPost.trim()
+      )
+      .slice(0, cappedCount);
   } catch (err) {
     console.error("========== GEMINI ERROR ==========");
     console.error("Message:", err.message);
