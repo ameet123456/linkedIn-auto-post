@@ -1,0 +1,5 @@
+User-agent: *
+
+Allow: /
+
+Sitemap: https://linked-in-auto-post.vercel.app/sitemap.xml
