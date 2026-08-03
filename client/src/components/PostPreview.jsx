@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Globe2 } from 'lucide-react';
 import { resolveImageUrl } from '../api/axios';
+import Avatar from './ui/Avatar';
 
 export default function PostPreview({ content, image, existingImageUrl, authorName, authorPicture }) {
   const [previewUrl, setPreviewUrl] = useState(null);
@@ -17,24 +19,20 @@ export default function PostPreview({ content, image, existingImageUrl, authorNa
   const displayUrl = previewUrl || resolveImageUrl(existingImageUrl);
 
   return (
-    <div>
+    <div className="lg:sticky lg:top-20">
       <p className="mb-2 text-sm font-medium text-slate-500">Preview</p>
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
         <div className="flex items-center gap-3">
-          {authorPicture ? (
-            <img src={authorPicture} alt={authorName} className="h-10 w-10 rounded-full object-cover" />
-          ) : (
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold text-slate-500">
-              {authorName?.[0]?.toUpperCase() || '?'}
-            </div>
-          )}
+          <Avatar src={authorPicture} name={authorName} size="md" />
           <div>
             <p className="text-sm font-semibold text-slate-900">{authorName || 'Your name'}</p>
-            <p className="text-xs text-slate-400">Just now</p>
+            <p className="flex items-center gap-1 text-xs text-slate-400">
+              Just now <span aria-hidden>·</span> <Globe2 className="h-3 w-3" /> Anyone
+            </p>
           </div>
         </div>
 
-        <p className="mt-3 whitespace-pre-wrap text-sm text-slate-800">
+        <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
           {content || <span className="text-slate-400">Your post content will appear here...</span>}
         </p>
 
@@ -42,7 +40,7 @@ export default function PostPreview({ content, image, existingImageUrl, authorNa
           <img
             src={displayUrl}
             alt="Post attachment preview"
-            className="mt-3 max-h-80 w-full rounded-lg border border-slate-100 object-cover"
+            className="mt-3 max-h-80 w-full rounded-xl border border-slate-100 object-cover"
           />
         )}
       </div>

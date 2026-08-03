@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import Navbar from '../components/Navbar';
+import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom';
+import { AlertTriangle } from 'lucide-react';
+import AppShell from '../components/layout/AppShell';
 import ComposeEditor from '../components/ComposeEditor';
 import ImageUploader from '../components/ImageUploader';
 import PostPreview from '../components/PostPreview';
 import ConfirmDialog from '../components/ConfirmDialog';
+import Card from '../components/ui/Card';
+import Button from '../components/ui/Button';
+import Input from '../components/ui/Input';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
@@ -207,22 +211,12 @@ export default function Compose() {
     }
   }
 
-  if (loadingPost) {
-    return (
-      <div className="min-h-screen bg-slate-50">
-        <Navbar />
-        <main className="mx-auto max-w-5xl px-6 py-10 text-sm text-slate-500">Loading post...</main>
-      </div>
-    );
-  }
-
   const isScheduledPost = originalPost?.status === 'scheduled';
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <Navbar />
-      <main className="mx-auto max-w-5xl px-6 py-10">
-        <h1 className="text-2xl font-semibold text-slate-900">
+    <AppShell title={isEditing ? 'Edit Post' : 'Compose'}>
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
           {isEditing ? 'Edit Post' : 'Compose'}
         </h1>
         <p className="mt-1 text-sm text-slate-500">
@@ -232,134 +226,169 @@ export default function Compose() {
         </p>
 
         {!linkedinConnected && (
-          <div className="mt-6 rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-700">
-            You need to connect your LinkedIn account before you can publish or schedule posts.{' '}
-            <a href="/dashboard" className="font-medium underline">
-              Go to Dashboard
-            </a>
+          <div className="mt-6 flex items-start gap-2.5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-700">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              You need to connect your LinkedIn account before you can publish or schedule posts.{' '}
+              <Link to="/dashboard" className="font-medium underline">
+                Go to Dashboard
+              </Link>
+            </span>
           </div>
         )}
 
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <ComposeEditor value={content} onChange={setContent} />
-            <ImageUploader
-              image={image}
-              existingImageUrl={imageRemoved ? null : existingImageUrl}
-              onChange={handleImageChange}
-              onRemove={handleImageRemove}
-            />
+        {loadingPost ? (
+          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <Card className="h-96 animate-pulse" />
+            <Card className="h-96 animate-pulse" />
+          </div>
+        ) : (
+          <div className="mt-6 grid grid-cols-1 gap-6 pb-28 lg:grid-cols-2 lg:pb-0">
+            <Card as="section" className="space-y-5">
+              <ComposeEditor value={content} onChange={setContent} />
+              <ImageUploader
+                image={image}
+                existingImageUrl={imageRemoved ? null : existingImageUrl}
+                onChange={handleImageChange}
+                onRemove={handleImageRemove}
+              />
 
-            {mode !== 'schedule' ? (
-              <div className="flex flex-wrap gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setConfirmAction('publish')}
-                  disabled={!canSubmit}
-                  className="rounded-md bg-linkedin px-5 py-2.5 text-sm font-semibold text-white hover:bg-linkedin-dark disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {submitting === 'publish' ? 'Publishing...' : 'Publish Now'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('schedule')}
-                  disabled={!linkedinConnected || !!submitting}
-                  className="rounded-md border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Schedule
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveDraft}
-                  disabled={!canSaveDraft}
-                  className="rounded-md border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {submitting === 'draft' ? 'Saving...' : 'Save Draft'}
-                </button>
-                {isScheduledPost && (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmAction('cancel')}
-                    disabled={!!submitting}
-                    className="ml-auto rounded-md border border-red-200 bg-red-50 px-5 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-100 disabled:opacity-50"
+              {mode !== 'schedule' ? (
+                <div className="hidden flex-wrap gap-3 pt-2 lg:flex">
+                  <Button onClick={() => setConfirmAction('publish')} disabled={!canSubmit}>
+                    {submitting === 'publish' ? 'Publishing...' : 'Publish Now'}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => setMode('schedule')}
+                    disabled={!linkedinConnected || !!submitting}
                   >
-                    Cancel Schedule
-                  </button>
-                )}
-              </div>
-            ) : (
-              <form onSubmit={handleSchedule} className="space-y-4 border-t border-slate-100 pt-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-slate-700">Date</label>
-                    <input
+                    Schedule
+                  </Button>
+                  <Button variant="secondary" onClick={handleSaveDraft} disabled={!canSaveDraft}>
+                    {submitting === 'draft' ? 'Saving...' : 'Save Draft'}
+                  </Button>
+                  {isScheduledPost && (
+                    <Button
+                      variant="danger-ghost"
+                      className="ml-auto"
+                      onClick={() => setConfirmAction('cancel')}
+                      disabled={!!submitting}
+                    >
+                      Cancel Schedule
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <form onSubmit={handleSchedule} className="hidden space-y-4 border-t border-slate-100 pt-4 lg:block">
+                  <div className="grid grid-cols-2 gap-3">
+                    <Input
+                      label="Date"
                       type="date"
                       required
                       value={date}
                       min={defaultScheduleParts(new Date()).date}
                       onChange={(e) => setScheduleParts((prev) => ({ ...prev, date: e.target.value }))}
-                      className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-linkedin focus:outline-none focus:ring-1 focus:ring-linkedin"
                     />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-sm font-medium text-slate-700">Time</label>
-                    <input
+                    <Input
+                      label="Time"
                       type="time"
                       required
                       value={time}
                       onChange={(e) => setScheduleParts((prev) => ({ ...prev, time: e.target.value }))}
-                      className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-linkedin focus:outline-none focus:ring-1 focus:ring-linkedin"
                     />
                   </div>
-                </div>
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    type="submit"
-                    disabled={!canSubmit}
-                    className="rounded-md bg-linkedin px-5 py-2.5 text-sm font-semibold text-white hover:bg-linkedin-dark disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {submitting === 'schedule'
-                      ? 'Scheduling...'
-                      : isScheduledPost
-                      ? 'Update Schedule'
-                      : 'Schedule Post'}
-                  </button>
-                  {!isScheduledPost && (
-                    <button
-                      type="button"
-                      onClick={() => setMode(null)}
-                      disabled={!!submitting}
-                      className="rounded-md border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-                    >
-                      Cancel
-                    </button>
-                  )}
-                  {isScheduledPost && (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmAction('cancel')}
-                      disabled={!!submitting}
-                      className="rounded-md border border-red-200 bg-red-50 px-5 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-100"
-                    >
-                      Cancel Schedule
-                    </button>
-                  )}
-                </div>
-              </form>
-            )}
-          </section>
+                  <div className="flex flex-wrap gap-3">
+                    <Button type="submit" disabled={!canSubmit}>
+                      {submitting === 'schedule' ? 'Scheduling...' : isScheduledPost ? 'Update Schedule' : 'Schedule Post'}
+                    </Button>
+                    {!isScheduledPost && (
+                      <Button type="button" variant="secondary" onClick={() => setMode(null)} disabled={!!submitting}>
+                        Cancel
+                      </Button>
+                    )}
+                    {isScheduledPost && (
+                      <Button
+                        type="button"
+                        variant="danger-ghost"
+                        onClick={() => setConfirmAction('cancel')}
+                        disabled={!!submitting}
+                      >
+                        Cancel Schedule
+                      </Button>
+                    )}
+                  </div>
+                </form>
+              )}
+            </Card>
 
-          <section>
-            <PostPreview
-              content={trimmedContent}
-              image={image}
-              existingImageUrl={imageRemoved ? null : existingImageUrl}
-              authorName={user?.linkedin_name || user?.name}
-              authorPicture={user?.linkedin_picture}
-            />
-          </section>
+            <section>
+              <PostPreview
+                content={trimmedContent}
+                image={image}
+                existingImageUrl={imageRemoved ? null : existingImageUrl}
+                authorName={user?.linkedin_name || user?.name}
+                authorPicture={user?.linkedin_picture}
+              />
+            </section>
+          </div>
+        )}
+      </div>
+
+      {/* Sticky mobile action bar */}
+      {!loadingPost && (
+        <div className="pb-safe fixed inset-x-0 bottom-16 z-20 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+          {mode !== 'schedule' ? (
+            <div className="flex gap-2">
+              <Button variant="secondary" size="sm" onClick={handleSaveDraft} disabled={!canSaveDraft} className="flex-1">
+                {submitting === 'draft' ? 'Saving...' : 'Draft'}
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setMode('schedule')}
+                disabled={!linkedinConnected || !!submitting}
+                className="flex-1"
+              >
+                Schedule
+              </Button>
+              <Button size="sm" onClick={() => setConfirmAction('publish')} disabled={!canSubmit} className="flex-1">
+                {submitting === 'publish' ? 'Publishing...' : 'Publish'}
+              </Button>
+            </div>
+          ) : (
+            <form onSubmit={handleSchedule} className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="date"
+                  required
+                  value={date}
+                  min={defaultScheduleParts(new Date()).date}
+                  onChange={(e) => setScheduleParts((prev) => ({ ...prev, date: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm focus:border-linkedin focus:outline-none focus:ring-1 focus:ring-linkedin"
+                />
+                <input
+                  type="time"
+                  required
+                  value={time}
+                  onChange={(e) => setScheduleParts((prev) => ({ ...prev, time: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm focus:border-linkedin focus:outline-none focus:ring-1 focus:ring-linkedin"
+                />
+              </div>
+              <div className="flex gap-2">
+                {!isScheduledPost && (
+                  <Button type="button" variant="secondary" size="sm" onClick={() => setMode(null)} className="flex-1">
+                    Cancel
+                  </Button>
+                )}
+                <Button type="submit" size="sm" disabled={!canSubmit} className="flex-1">
+                  {submitting === 'schedule' ? 'Scheduling...' : isScheduledPost ? 'Update' : 'Schedule'}
+                </Button>
+              </div>
+            </form>
+          )}
         </div>
-      </main>
+      )}
 
       <ConfirmDialog
         open={confirmAction === 'publish'}
@@ -380,6 +409,6 @@ export default function Compose() {
         onConfirm={handleCancelSchedule}
         onCancel={() => setConfirmAction(null)}
       />
-    </div>
+    </AppShell>
   );
 }

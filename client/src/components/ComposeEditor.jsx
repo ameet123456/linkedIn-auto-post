@@ -17,17 +17,22 @@ export default function ComposeEditor({ value, onChange }) {
 
   return (
     <div>
-      <label className="mb-1 block text-sm font-medium text-slate-700">Post content</label>
+      <div className="mb-1.5 flex items-center justify-between">
+        <label htmlFor="compose-content" className="block text-sm font-medium text-slate-700">
+          Post content
+        </label>
+        <span className={`text-xs font-medium tabular-nums ${counterColor(count)}`}>
+          {count} / {MAX_CHARS}
+        </span>
+      </div>
       <textarea
+        id="compose-content"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        rows={8}
+        rows={10}
         placeholder="What do you want to share on LinkedIn?"
-        className={`w-full resize-y rounded-md border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${borderColor(count)}`}
+        className={`w-full resize-y rounded-xl border px-3.5 py-3 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 ${borderColor(count)}`}
       />
-      <div className={`mt-1 text-right text-xs font-medium ${counterColor(count)}`}>
-        {count} / {MAX_CHARS}
-      </div>
     </div>
   );
 }

@@ -32,12 +32,12 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="fixed right-4 top-4 z-50 flex w-80 flex-col gap-2">
+      <div className="pointer-events-none fixed inset-x-4 top-4 z-50 flex flex-col items-end gap-2 sm:inset-x-auto sm:right-4 sm:w-80">
         {toasts.map((toast) => (
           <div
             key={toast.id}
             role="status"
-            className={`flex items-start justify-between gap-3 rounded-md border px-4 py-3 text-sm shadow-sm ${
+            className={`pointer-events-auto flex w-full items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm shadow-soft-lg animate-slide-up ${
               toast.type === 'success'
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                 : 'border-red-200 bg-red-50 text-red-600'

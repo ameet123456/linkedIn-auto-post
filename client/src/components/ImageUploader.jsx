@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ImagePlus, RefreshCw, X } from 'lucide-react';
 import { resolveImageUrl } from '../api/axios';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png'];
@@ -15,6 +16,7 @@ export default function ImageUploader({ image, existingImageUrl, onChange, onRem
   const inputRef = useRef(null);
   const [error, setError] = useState('');
   const [previewUrl, setPreviewUrl] = useState(null);
+  const [dragOver, setDragOver] = useState(false);
 
   useEffect(() => {
     if (!image) {
@@ -55,7 +57,7 @@ export default function ImageUploader({ image, existingImageUrl, onChange, onRem
 
   return (
     <div>
-      <label className="mb-1 block text-sm font-medium text-slate-700">
+      <label className="mb-1.5 block text-sm font-medium text-slate-700">
         Image <span className="font-normal text-slate-400">(optional, JPG/PNG, max {MAX_SIZE_MB}MB)</span>
       </label>
 
@@ -68,23 +70,23 @@ export default function ImageUploader({ image, existingImageUrl, onChange, onRem
       />
 
       {displayUrl ? (
-        <div className="flex items-center gap-3 rounded-md border border-slate-200 bg-slate-50 p-2">
-          <img src={displayUrl} alt="Selected" className="h-16 w-16 rounded-md object-cover" />
-          <div className="flex flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+        <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+          <img src={displayUrl} alt="Selected" className="h-16 w-16 rounded-lg object-cover" />
+          <div className="flex flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
             <button
               type="button"
               onClick={triggerReplace}
-              className="text-sm font-medium text-linkedin hover:underline"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-linkedin hover:underline"
             >
-              Replace
+              <RefreshCw className="h-3.5 w-3.5" /> Replace
             </button>
             <span className="hidden text-slate-300 sm:inline">·</span>
             <button
               type="button"
               onClick={handleRemove}
-              className="text-sm font-medium text-red-500 hover:underline"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-red-500 hover:underline"
             >
-              Remove
+              <X className="h-3.5 w-3.5" /> Remove
             </button>
           </div>
         </div>
@@ -92,13 +94,26 @@ export default function ImageUploader({ image, existingImageUrl, onChange, onRem
         <button
           type="button"
           onClick={triggerReplace}
-          className="rounded-md bg-linkedin/10 px-4 py-2 text-sm font-medium text-linkedin hover:bg-linkedin/20"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOver(false);
+            handleFile(e.dataTransfer.files?.[0]);
+          }}
+          className={`flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-sm font-medium transition-colors duration-200 ${
+            dragOver ? 'border-linkedin bg-linkedin-light text-linkedin' : 'border-slate-200 text-slate-500 hover:bg-slate-50'
+          }`}
         >
-          Choose image
+          <ImagePlus className="h-5 w-5" />
+          Choose or drop an image
         </button>
       )}
 
-      {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
+      {error && <p className="mt-1.5 text-xs text-red-500">{error}</p>}
     </div>
   );
 }

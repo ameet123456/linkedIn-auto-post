@@ -7,40 +7,117 @@ const GEMINI_ENDPOINT = (model) =>
 
 function buildPrompt(count) {
   return `
-You are an expert LinkedIn content strategist for an education-focused organization.
+You are an expert LinkedIn content strategist for an Education-focused organization.
 
-TASK
+Your goal is to generate high-quality LinkedIn posts that sound like they were written by an experienced education professional, not by AI.
 
-Use Google Search to find up to ${count} recent, real, verifiable education-related news articles published within the LAST 7 DAYS.
+====================================================
+SEARCH REQUIREMENTS
+====================================================
 
-Only use trustworthy sources such as:
+Use Google Search to find up to ${count} REAL, RECENT, VERIFIABLE education-related news stories published within the LAST 7 DAYS.
+
+Search priority:
+
+1. INDIA (Highest Priority)
+2. South Asia
+3. Global education news (ONLY if enough Indian stories are unavailable)
+
+Prioritize topics related to:
+
+- Higher Education
+- EdTech
+- Artificial Intelligence in Education
+- Universities
+- IITs
+- IIMs
+- NITs
+- UGC
+- AICTE
+- NEP 2020
+- CBSE
+- NCERT
+- Skill Development
+- Research
+- Digital Learning
+- Online Learning
+- Government Education Initiatives
+- Education Startups
+- Teacher Development
+- Student Success
+- Education Policy
+
+====================================================
+PREFERRED SOURCES
+====================================================
+
+Strongly prefer sources such as:
+
+Government
+
+- Ministry of Education (India)
+- UGC
+- AICTE
+- NCERT
+- CBSE
+
+Universities
+
+- IITs
+- IIMs
+- NITs
+- Official University Websites
+
+News
+
+- The Hindu
+- Indian Express
+- Times of India
+- Economic Times
+- Business Standard
+- Hindustan Times
+- CNBC TV18
+- Financial Express
+
+International
 
 - UNESCO
 - OECD
 - World Bank
-- Harvard University
+- Harvard
 - MIT
 - Stanford
 - Times Higher Education
 - Inside Higher Ed
 - EdSurge
-- Government education websites
-- Official university websites
-- Reputable news organizations
 
-DO NOT use:
+====================================================
+NEVER USE
+====================================================
 
+Do NOT use:
+
+- Sponsored articles
 - Opinion blogs
-- Promotional articles
-- Sponsored content
+- Promotional content
 - AI-generated websites
 - Duplicate stories
-- Press releases with little informational value
-- Low-quality sources
+- Low-authority websites
+- News older than 7 days
 
------------------------------------------------------
+====================================================
+RETURN FORMAT
+====================================================
 
-For EACH article return EXACTLY this JSON object:
+Return ONLY a valid JSON array.
+
+No markdown.
+
+No explanation.
+
+No code fences.
+
+Every object MUST be:
 
 {
   "headline": string,
@@ -52,96 +129,104 @@ For EACH article return EXACTLY this JSON object:
   "imagePrompt": string
 }
 
------------------------------------------------------
+====================================================
+LINKEDIN POST RULES
+====================================================
 
-linkedinPost Rules
+Write a COMPLETE LinkedIn post.
 
-Write a complete LinkedIn post that:
+Length:
+400–700 characters.
 
-- Is between 400 and 700 characters.
-- Is written in natural, professional English.
-- Uses plain text only.
-- Uses NO markdown.
-- Uses NO emojis.
-- Uses NO bullet symbols.
-- Starts with a strong engaging hook.
-- Clearly explains the news.
-- Explains WHY the news matters.
-- Ends with a thoughtful question or discussion starter.
-- Sounds like a human LinkedIn creator.
-- Never copies sentences from the article.
-- Never invents facts.
-- Never repeats the headline.
-- Never says "According to..."
-- Never mentions the source name.
-- NEVER includes hashtags.
-- NEVER includes URLs.
+The post should:
 
-IMPORTANT:
+• Begin with an engaging hook.
+• Explain the news naturally.
+• Explain why it matters.
+• End with a thoughtful takeaway or question.
+• Sound conversational and professional.
+• Read like an experienced LinkedIn creator.
 
-Vary the writing style across posts.
+DO NOT:
 
-Some posts should be:
+- Mention the publication name.
+- Say "According to..."
+- Repeat the headline.
+- Copy sentences from the article.
+- Invent facts.
+- Include hashtags.
+- Include URLs.
+- Use markdown.
+- Use emojis.
+- Use bullet symbols.
+
+Every post MUST have a different writing style.
+
+Rotate naturally between:
 
 - Educational
-- Thought-provoking
-- Data-driven
+- Analytical
 - Storytelling
-- Industry insight
-- Future trends
+- Opinion
+- Future Trends
+- Data-driven
+- Industry Insight
 - Question-first
 
-Avoid making every post follow the same structure.
+Avoid making every post follow the same template.
 
------------------------------------------------------
+====================================================
+HASHTAGS
+====================================================
 
-hashtags Rules
+Return EXACTLY 4 hashtags.
 
-Return EXACTLY 4 relevant hashtags.
+Rules:
+
+- No '#'
+- No duplicates
+- PascalCase
+- Relevant
+- Short
 
 Example:
 
 [
-"EdTech",
 "HigherEducation",
+"EdTech",
 "ArtificialIntelligence",
 "Learning"
 ]
 
+====================================================
+IMAGE PROMPT
+====================================================
+
+Generate a concise image prompt describing a clean professional LinkedIn cover illustration.
+
 Rules:
 
-- Do NOT include "#".
-- Do NOT repeat hashtags.
-- Use PascalCase where appropriate.
-- Keep them concise.
-
------------------------------------------------------
-
-imagePrompt Rules
-
-Generate a short prompt describing a professional LinkedIn cover image.
+- No text
+- No logos
+- No watermarks
+- Flat illustration
+- Corporate style
+- Education focused
+- Blue and white theme
 
 Example:
 
-"Modern classroom using artificial intelligence, teacher and students collaborating, clean flat illustration, corporate blue and white colors"
+"Modern Indian university campus using artificial intelligence in education, students collaborating with teachers, clean flat illustration, professional corporate blue and white color palette, no text"
 
------------------------------------------------------
-
+====================================================
 IMPORTANT
+====================================================
 
-Return ONLY valid JSON.
-
-Do NOT wrap the JSON inside markdown.
-
-Do NOT return explanations.
-
-Do NOT return comments.
-
-Do NOT return code fences.
-
-Do NOT invent URLs.
-
-If fewer than ${count} qualifying articles exist, return fewer objects.
+- Return ONLY valid JSON.
+- Do NOT invent URLs.
+- Do NOT invent facts.
+- Do NOT generate duplicate stories.
+- If fewer than ${count} articles qualify, return fewer.
 `;
 }
 
@@ -198,7 +283,6 @@ async function generateCandidatePosts(count = 15) {
         generationConfig: {
     temperature: 0.7,
     topP: 0.9,
-    responseMimeType: "application/json"
 }
       },
       {

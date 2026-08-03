@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { FileEdit, Clock, Loader2, CheckCircle2, AlertCircle, ExternalLink, RotateCw, Trash2 } from 'lucide-react';
 import { resolveImageUrl } from '../api/axios';
 import { timeAgo, scheduleLabel } from '../utils/time';
 import ConfirmDialog from './ConfirmDialog';
+import Badge from './ui/Badge';
 
 const STATUS_META = {
-  draft: { icon: '📝', label: 'Draft', badge: 'bg-slate-100 text-slate-600' },
-  scheduled: { icon: '🟡', label: 'Scheduled', badge: 'bg-amber-100 text-amber-700' },
-  publishing: { icon: '🔵', label: 'Publishing...', badge: 'bg-blue-100 text-blue-700' },
-  published: { icon: '🟢', label: 'Published', badge: 'bg-emerald-100 text-emerald-700' },
-  failed: { icon: '🔴', label: 'Failed', badge: 'bg-red-100 text-red-600' },
+  draft: { icon: FileEdit, label: 'Draft', tone: 'slate' },
+  scheduled: { icon: Clock, label: 'Scheduled', tone: 'blue' },
+  publishing: { icon: Loader2, label: 'Publishing...', tone: 'amber' },
+  published: { icon: CheckCircle2, label: 'Published', tone: 'emerald' },
+  failed: { icon: AlertCircle, label: 'Failed', tone: 'red' },
 };
 
 export default function PostCard({ post, busy, onPublish, onDelete, onCancelSchedule, onRetry }) {
@@ -17,6 +19,7 @@ export default function PostCard({ post, busy, onPublish, onDelete, onCancelSche
   const [confirmAction, setConfirmAction] = useState(null); // null | 'publish' | 'delete' | 'cancel'
 
   const meta = STATUS_META[post.status] || STATUS_META.draft;
+  const StatusIcon = meta.icon;
   const imageUrl = resolveImageUrl(post.image_url);
 
   function runConfirmed() {
@@ -27,20 +30,23 @@ export default function PostCard({ post, busy, onPublish, onDelete, onCancelSche
   }
 
   return (
-    <div className="flex gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-soft transition-shadow duration-200 hover:shadow-soft-lg sm:flex-row">
       {imageUrl && (
-        <img src={imageUrl} alt="Post attachment" className="h-20 w-20 shrink-0 rounded-lg object-cover" />
+        <img
+          src={imageUrl}
+          alt="Post attachment"
+          className="h-40 w-full shrink-0 rounded-xl object-cover sm:h-20 sm:w-20"
+        />
       )}
 
       <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-3">
-          <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${meta.badge}`}>
-            <span aria-hidden>{meta.icon}</span>
-            {meta.label}
-          </span>
-        </div>
+        <Badge tone={meta.tone} icon={StatusIcon}>
+          {meta.label}
+        </Badge>
 
-        <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-800">{post.content}</p>
+        <p className="mt-2.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">
+          {post.content}
+        </p>
 
         <div className="mt-3 text-xs text-slate-500">
           {post.status === 'published' && post.published_at && <p>Published {timeAgo(post.published_at)}</p>}
@@ -49,15 +55,15 @@ export default function PostCard({ post, busy, onPublish, onDelete, onCancelSche
           {post.status === 'failed' && post.error_message && <p className="text-red-500">{post.error_message}</p>}
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-3">
+        <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2">
           {post.status === 'published' && post.linkedin_url && (
             <a
               href={post.linkedin_url}
               target="_blank"
               rel="noreferrer"
-              className="text-sm font-medium text-linkedin hover:underline"
+              className="inline-flex items-center gap-1 text-sm font-medium text-linkedin hover:underline"
             >
-              View on LinkedIn
+              View on LinkedIn <ExternalLink className="h-3.5 w-3.5" />
             </a>
           )}
 
@@ -82,9 +88,9 @@ export default function PostCard({ post, busy, onPublish, onDelete, onCancelSche
               <button
                 onClick={() => setConfirmAction('delete')}
                 disabled={busy}
-                className="text-sm font-medium text-red-500 hover:underline disabled:opacity-50"
+                className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-red-500 hover:underline disabled:opacity-50"
               >
-                Delete
+                <Trash2 className="h-3.5 w-3.5" /> Delete
               </button>
             </>
           )}
@@ -104,7 +110,7 @@ export default function PostCard({ post, busy, onPublish, onDelete, onCancelSche
               <button
                 onClick={() => setConfirmAction('cancel')}
                 disabled={busy}
-                className="text-sm font-medium text-red-500 hover:underline disabled:opacity-50"
+                className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-red-500 hover:underline disabled:opacity-50"
               >
                 Cancel Schedule
               </button>
@@ -116,8 +122,9 @@ export default function PostCard({ post, busy, onPublish, onDelete, onCancelSche
               <button
                 onClick={() => onRetry(post.id)}
                 disabled={busy}
-                className="rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-100 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-100 disabled:opacity-60"
               >
+                <RotateCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
                 {busy ? 'Retrying...' : 'Retry'}
               </button>
               <button onClick={() => navigate(`/compose/${post.id}`)} className="text-sm font-medium text-slate-700 hover:underline">
@@ -126,9 +133,9 @@ export default function PostCard({ post, busy, onPublish, onDelete, onCancelSche
               <button
                 onClick={() => setConfirmAction('delete')}
                 disabled={busy}
-                className="text-sm font-medium text-red-500 hover:underline disabled:opacity-50"
+                className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-red-500 hover:underline disabled:opacity-50"
               >
-                Delete
+                <Trash2 className="h-3.5 w-3.5" /> Delete
               </button>
             </>
           )}
