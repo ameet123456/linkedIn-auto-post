@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: ['class', '.dark'],
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
@@ -10,6 +11,11 @@ export default {
           light: '#EBF3FC',
         },
         surface: '#F8FAFC',
+        brand: {
+          DEFAULT: '#004AAC',
+          dark: '#003980',
+          light: '#EAF1FB',
+        },
       },
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],

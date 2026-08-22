@@ -16,7 +16,10 @@ const postSchema = new mongoose.Schema(
     status: {
       type: String,
       required: true,
-      enum: ['draft', 'scheduled', 'publishing', 'published', 'failed'],
+      // 'pending_approval' — AI Auto Post "review" mode: generated but
+      // not yet scheduled/published until the user approves it. Not used
+      // by anything else; see automation.service.js.
+      enum: ['draft', 'pending_approval', 'scheduled', 'publishing', 'published', 'failed'],
       default: 'draft',
     },
     scheduled_for: { type: Date, default: null },

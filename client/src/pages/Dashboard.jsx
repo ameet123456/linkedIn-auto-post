@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   PenSquare,
@@ -42,15 +42,18 @@ function greeting() {
 }
 
 export default function Dashboard() {
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, resendVerification } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const { posts, loading: loadingPosts } = usePosts();
   const { connecting, disconnecting, message, setMessage, connect, disconnect } = useLinkedInConnection();
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState(null);
 
   // Handle redirect back from the LinkedIn OAuth callback
   useEffect(() => {
     const success = searchParams.get('linkedin_success');
     const error = searchParams.get('linkedin_error');
+    const emailVerified = searchParams.get('email_verified');
 
     if (success) {
       setMessage({ type: 'success', text: 'LinkedIn account connected successfully!' });
@@ -59,13 +62,38 @@ export default function Dashboard() {
       setMessage({ type: 'error', text: error });
     }
 
+    if (emailVerified) {
+      setResendMessage({ type: 'success', text: 'Your email has been verified.' });
+      refreshUser();
+    }
+
     if (success || error) {
       searchParams.delete('linkedin_success');
       searchParams.delete('linkedin_error');
       setSearchParams(searchParams, { replace: true });
     }
+    if (emailVerified) {
+      searchParams.delete('email_verified');
+      setSearchParams(searchParams, { replace: true });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function handleResendVerification() {
+    setResending(true);
+    setResendMessage(null);
+    try {
+      const data = await resendVerification();
+      setResendMessage({ type: 'success', text: data.message });
+    } catch (err) {
+      setResendMessage({
+        type: 'error',
+        text: err.response?.data?.message || 'Could not send verification email.',
+      });
+    } finally {
+      setResending(false);
+    }
+  }
 
   const stats = useMemo(() => countPostsByStatus(posts), [posts]);
 
@@ -97,15 +125,30 @@ export default function Dashboard() {
       <div className="space-y-8">
         {/* Greeting */}
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-neutral-100 sm:text-3xl">
             {greeting()}, {user?.name?.split(' ')[0]} 👋
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-500 dark:text-neutral-500">
             {today} · {user?.linkedin_connected ? 'Everything is running smoothly today.' : 'Connect LinkedIn to start publishing.'}
           </p>
         </div>
 
         <Banner message={message} />
+
+        {user && !user.email_verified && (
+          <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:flex-row sm:items-center sm:justify-between">
+            <span>Please verify your email address to secure your account.</span>
+            <button
+              type="button"
+              onClick={handleResendVerification}
+              disabled={resending}
+              className="shrink-0 font-medium text-amber-900 underline underline-offset-2 hover:text-amber-950 disabled:opacity-50"
+            >
+              {resending ? 'Sending...' : 'Resend verification email'}
+            </button>
+          </div>
+        )}
+        <Banner message={resendMessage} />
 
         {!user?.linkedin_connected && (
           <LinkedInCard
@@ -126,13 +169,13 @@ export default function Dashboard() {
               const content = (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-linkedin-light text-linkedin">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-linkedin-light dark:bg-neutral-800 text-linkedin dark:text-neutral-300">
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
                     {action.comingSoon && <Badge tone="slate">Coming Soon</Badge>}
                   </div>
-                  <p className="mt-4 text-sm font-semibold text-slate-900">{action.title}</p>
-                  <p className="mt-1 text-xs text-slate-500">{action.description}</p>
+                  <p className="mt-4 text-sm font-semibold text-slate-900 dark:text-neutral-100">{action.title}</p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-neutral-500">{action.description}</p>
                 </>
               );
 
@@ -181,12 +224,12 @@ export default function Dashboard() {
                 {loadingPosts ? (
                   <SkeletonPostCard />
                 ) : nextScheduled ? (
-                  <Card className="border-linkedin/20 bg-linkedin-light/40">
+                  <Card className="border-linkedin/20 border-neutral-800/40 bg-linkedin-light/40 bg-neutral-900/40">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <Badge tone="blue">{scheduleLabel(nextScheduled.scheduled_for)}</Badge>
                       <Link
                         to={`/compose/${nextScheduled.id}`}
-                        className="text-sm font-medium text-linkedin hover:underline"
+                        className="text-sm font-medium text-linkedin dark:text-neutral-300 hover:underline"
                       >
                         Edit
                       </Link>
@@ -199,7 +242,7 @@ export default function Dashboard() {
                           className="h-14 w-14 shrink-0 rounded-lg object-cover"
                         />
                       )}
-                      <p className="line-clamp-3 whitespace-pre-wrap text-sm text-slate-700">
+                      <p className="line-clamp-3 whitespace-pre-wrap text-sm text-slate-700 dark:text-neutral-300">
                         {nextScheduled.content}
                       </p>
                     </div>
@@ -221,7 +264,7 @@ export default function Dashboard() {
               <SectionHeader
                 title="Recent published posts"
                 action={
-                  <Link to="/my-posts?filter=published" className="inline-flex items-center gap-1 text-sm font-medium text-linkedin hover:underline">
+                  <Link to="/my-posts?filter=published" className="inline-flex items-center gap-1 text-sm font-medium text-linkedin dark:text-neutral-300 hover:underline">
                     View all <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 }
@@ -249,8 +292,8 @@ export default function Dashboard() {
                           />
                         )}
                         <div className="min-w-0 flex-1">
-                          <p className="line-clamp-2 text-sm text-slate-700">{post.content}</p>
-                          <p className="mt-1 text-xs text-slate-400">Published {timeAgo(post.published_at)}</p>
+                          <p className="line-clamp-2 text-sm text-slate-700 dark:text-neutral-300">{post.content}</p>
+                          <p className="mt-1 text-xs text-slate-400 dark:text-neutral-600">Published {timeAgo(post.published_at)}</p>
                         </div>
                       </div>
                     </Card>
@@ -266,8 +309,8 @@ export default function Dashboard() {
               <SectionHeader title="AI queue" />
               <Card className="mt-4 space-y-3" padding="p-5">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-slate-500">Publishing Queue</span>
-                  <span className="font-semibold text-slate-900">0</span>
+                  <span className="text-slate-500 dark:text-neutral-500">Publishing Queue</span>
+                  <span className="font-semibold text-slate-900 dark:text-neutral-100">0</span>
                 </div>
                 <ComingSoon compact title="Business hours" description="Restrict publishing to work hours" />
                 <ComingSoon compact title="Publishing frequency" description="Cap how often AI posts go out" />

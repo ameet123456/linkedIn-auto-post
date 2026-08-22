@@ -1,15 +1,44 @@
 const cron = require("node-cron");
 const postService = require("./post.service");
-const { PUBLISH_INTERVAL_MINUTES,adjustToBusinessHours } = require("./aiQueue.service");
+const { toZonedTime, fromZonedTime } = require("date-fns-tz");
+const logger = require('../utils/logger');
 
 let task = null;
+
+// Fallback-only constants for the recovery-mode rescheduler below. This
+// path handles a batch of overdue posts across (potentially) many users'
+// queues at once — a genuinely per-user reschedule would need to look up
+// each post's owner's automation config individually, which recovery mode
+// deliberately keeps simple since it's an emergency catch-up path, not the
+// normal per-user scheduling flow (that lives in automation.service.js
+// computeNextSlot(), used by aiQueue.service.js when queuing new posts).
+const RECOVERY_INTERVAL_MINUTES = Number(process.env.PUBLISH_INTERVAL_MINUTES) || 45;
+const RECOVERY_TIMEZONE = "Asia/Kolkata";
+
+function adjustToBusinessHours(date) {
+  let local = toZonedTime(date, RECOVERY_TIMEZONE);
+  const hour = local.getHours();
+
+  if (hour < 9) {
+    local.setHours(9, 0, 0, 0);
+  } else if (hour >= 19) {
+    local.setDate(local.getDate() + 1);
+    local.setHours(9, 0, 0, 0);
+  }
+  while (local.getDay() === 0) {
+    local.setDate(local.getDate() + 1);
+    local.setHours(9, 0, 0, 0);
+  }
+
+  return fromZonedTime(local, RECOVERY_TIMEZONE);
+}
 
 async function publishSinglePost(post) {
   try {
     const updated = await postService.publishPost(post.id);
-    console.log(`Scheduler: post ${post.id} -> ${updated.status}`);
+    logger.info(`Scheduler: post ${post.id} -> ${updated.status}`);
   } catch (err) {
-    console.error(
+    logger.error(
       `Scheduler: unexpected error publishing post ${post.id}:`,
       err
     );
@@ -17,7 +46,7 @@ async function publishSinglePost(post) {
 }
 
 async function recoverQueue(overduePosts) {
-  console.log(
+  logger.info(
     `Recovery Mode: ${overduePosts.length} overdue posts detected.`
   );
 
@@ -32,7 +61,7 @@ async function recoverQueue(overduePosts) {
 
   for (const post of remaining) {
     nextTime = new Date(
-      nextTime.getTime() + PUBLISH_INTERVAL_MINUTES * 60 * 1000
+      nextTime.getTime() + RECOVERY_INTERVAL_MINUTES * 60 * 1000
     );
 
     // Business-hour adjustment will be added here
@@ -40,7 +69,7 @@ async function recoverQueue(overduePosts) {
 
 await postService.reschedulePost(post.id, nextTime);
 
-    console.log(
+    logger.info(
       `Recovery: rescheduled ${post.id} -> ${nextTime.toISOString()}`
     );
   }
@@ -52,7 +81,7 @@ async function runDueScheduledPosts() {
   try {
     duePosts = await postService.listDuePosts();
   } catch (err) {
-    console.error("Scheduler: failed to query due posts:", err);
+    logger.error("Scheduler: failed to query due posts:", err);
     return;
   }
 
@@ -77,7 +106,7 @@ function startScheduler() {
     runDueScheduledPosts();
   });
 
-  console.log(
+  logger.info(
     "Scheduler started: checking for due scheduled posts every minute."
   );
 

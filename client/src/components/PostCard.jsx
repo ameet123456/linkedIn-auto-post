@@ -30,7 +30,7 @@ export default function PostCard({ post, busy, onPublish, onDelete, onCancelSche
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-soft transition-shadow duration-200 hover:shadow-soft-lg sm:flex-row">
+    <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-5 shadow-soft transition-shadow duration-200 hover:shadow-soft-lg sm:flex-row">
       {imageUrl && (
         <img
           src={imageUrl}
@@ -44,15 +44,15 @@ export default function PostCard({ post, busy, onPublish, onDelete, onCancelSche
           {meta.label}
         </Badge>
 
-        <p className="mt-2.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800">
+        <p className="mt-2.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800 dark:text-neutral-200">
           {post.content}
         </p>
 
-        <div className="mt-3 text-xs text-slate-500">
+        <div className="mt-3 text-xs text-slate-500 dark:text-neutral-500">
           {post.status === 'published' && post.published_at && <p>Published {timeAgo(post.published_at)}</p>}
           {post.status === 'scheduled' && post.scheduled_for && <p>{scheduleLabel(post.scheduled_for)}</p>}
           {post.status === 'draft' && post.updated_at && <p>Last edited {timeAgo(post.updated_at)}</p>}
-          {post.status === 'failed' && post.error_message && <p className="text-red-500">{post.error_message}</p>}
+          {post.status === 'failed' && post.error_message && <p className="text-red-500 dark:text-red-400">{post.error_message}</p>}
         </div>
 
         <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -61,7 +61,7 @@ export default function PostCard({ post, busy, onPublish, onDelete, onCancelSche
               href={post.linkedin_url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-sm font-medium text-linkedin hover:underline"
+              className="inline-flex items-center gap-1 text-sm font-medium text-linkedin dark:text-neutral-300 hover:underline"
             >
               View on LinkedIn <ExternalLink className="h-3.5 w-3.5" />
             </a>
@@ -69,26 +69,26 @@ export default function PostCard({ post, busy, onPublish, onDelete, onCancelSche
 
           {post.status === 'draft' && (
             <>
-              <button onClick={() => navigate(`/compose/${post.id}`)} className="text-sm font-medium text-slate-700 hover:underline">
+              <button onClick={() => navigate(`/compose/${post.id}`)} className="text-sm font-medium text-slate-700 dark:text-neutral-300 hover:underline">
                 Edit
               </button>
               <button
                 onClick={() => setConfirmAction('publish')}
                 disabled={busy}
-                className="text-sm font-medium text-linkedin hover:underline disabled:opacity-50"
+                className="text-sm font-medium text-linkedin dark:text-neutral-300 hover:underline disabled:opacity-50"
               >
                 Publish
               </button>
               <button
                 onClick={() => navigate(`/compose/${post.id}?openSchedule=1`)}
-                className="text-sm font-medium text-slate-700 hover:underline"
+                className="text-sm font-medium text-slate-700 dark:text-neutral-300 hover:underline"
               >
                 Schedule
               </button>
               <button
                 onClick={() => setConfirmAction('delete')}
                 disabled={busy}
-                className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-red-500 hover:underline disabled:opacity-50"
+                className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-red-500 dark:text-red-400 hover:underline disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Delete
               </button>
@@ -97,20 +97,20 @@ export default function PostCard({ post, busy, onPublish, onDelete, onCancelSche
 
           {post.status === 'scheduled' && (
             <>
-              <button onClick={() => navigate(`/compose/${post.id}`)} className="text-sm font-medium text-slate-700 hover:underline">
+              <button onClick={() => navigate(`/compose/${post.id}`)} className="text-sm font-medium text-slate-700 dark:text-neutral-300 hover:underline">
                 Edit
               </button>
               <button
                 onClick={() => setConfirmAction('publish')}
                 disabled={busy}
-                className="text-sm font-medium text-linkedin hover:underline disabled:opacity-50"
+                className="text-sm font-medium text-linkedin dark:text-neutral-300 hover:underline disabled:opacity-50"
               >
                 Publish Now
               </button>
               <button
                 onClick={() => setConfirmAction('cancel')}
                 disabled={busy}
-                className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-red-500 hover:underline disabled:opacity-50"
+                className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-red-500 dark:text-red-400 hover:underline disabled:opacity-50"
               >
                 Cancel Schedule
               </button>
@@ -122,18 +122,18 @@ export default function PostCard({ post, busy, onPublish, onDelete, onCancelSche
               <button
                 onClick={() => onRetry(post.id)}
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-100 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-100 hover:dark:bg-red-950/50 disabled:opacity-60"
               >
                 <RotateCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />
                 {busy ? 'Retrying...' : 'Retry'}
               </button>
-              <button onClick={() => navigate(`/compose/${post.id}`)} className="text-sm font-medium text-slate-700 hover:underline">
+              <button onClick={() => navigate(`/compose/${post.id}`)} className="text-sm font-medium text-slate-700 dark:text-neutral-300 hover:underline">
                 Edit
               </button>
               <button
                 onClick={() => setConfirmAction('delete')}
                 disabled={busy}
-                className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-red-500 hover:underline disabled:opacity-50"
+                className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-red-500 dark:text-red-400 hover:underline disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Delete
               </button>

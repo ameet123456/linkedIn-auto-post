@@ -29,6 +29,11 @@ export function schedulePost({ content, scheduledFor, image }) {
   });
 }
 
+/** Draft one post from a topic/prompt. Does not save or publish anything. */
+export function generateDraft(topic) {
+  return api.post('/posts/generate', { topic });
+}
+
 export function getPosts() {
   return api.get('/posts');
 }

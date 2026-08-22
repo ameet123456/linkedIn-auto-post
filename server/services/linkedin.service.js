@@ -49,6 +49,32 @@ async function exchangeCodeForToken(code) {
   return data;
 }
 
+/**
+ * Exchanges a still-valid refresh_token for a new access_token. LinkedIn's
+ * OpenID Connect implementation issues refresh tokens with a much longer
+ * lifetime than access tokens (typically ~1 year vs ~60 days) as long as
+ * the app has the "Sign In with LinkedIn using OpenID Connect" and
+ * offline_access-equivalent product access — if the app/token combination
+ * doesn't support refresh, LinkedIn returns an error here and the caller
+ * (services/post.service.js doPublish) falls back to asking the user to
+ * reconnect.
+ */
+async function refreshAccessToken(refreshToken) {
+  const params = new URLSearchParams({
+    grant_type: 'refresh_token',
+    refresh_token: refreshToken,
+    client_id: linkedinConfig.clientId,
+    client_secret: linkedinConfig.clientSecret,
+  });
+
+  const { data } = await axios.post(linkedinConfig.tokenUrl, params.toString(), {
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  });
+
+  // Same shape as exchangeCodeForToken's response.
+  return data;
+}
+
 async function fetchLinkedInProfile(accessToken) {
   const { data } = await axios.get(linkedinConfig.userInfoUrl, {
     headers: { Authorization: `Bearer ${accessToken}` },
@@ -154,6 +180,7 @@ module.exports = {
   consumeOAuthState,
   buildAuthorizationUrl,
   exchangeCodeForToken,
+  refreshAccessToken,
   fetchLinkedInProfile,
   publishToLinkedIn,
 };

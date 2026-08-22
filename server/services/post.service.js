@@ -4,7 +4,10 @@ const mongoose = require('mongoose');
 const Post = require('../models/Post');
 const authService = require('./auth.service');
 const linkedinService = require('./linkedin.service');
+const userService = require('./user.service');
+const pushService = require('./push.service');
 const { UPLOAD_DIR } = require('../middleware/upload.middleware');
+const logger = require('../utils/logger');
 
 async function createPost({ userId, content, imageUrl, status, scheduledFor }) {
   return Post.create({
@@ -158,6 +161,31 @@ async function deletePost(id) {
  * and updates the post to "published" or "failed" based on the outcome.
  */
 async function publishPost(postId) {
+  const result = await doPublish(postId);
+
+  // Fire-and-forget: notification delivery should never affect the publish
+  // result itself. Success gets the LinkedIn link; failure stays short with
+  // no link, per the "small and clear" notification policy.
+  if (result) {
+    if (result.status === 'published') {
+      pushService
+        .notifyUser(result.user_id, {
+          title: 'Post published',
+          body: 'Your post is live on LinkedIn.',
+          url: result.linkedin_post_id ? `https://www.linkedin.com/feed/update/${result.linkedin_post_id}/` : null,
+        })
+        .catch((err) => logger.error('Push notify (published) failed:', err.message));
+    } else if (result.status === 'failed') {
+      pushService
+        .notifyUser(result.user_id, { title: 'Post failed', body: 'Your post failed to publish.' })
+        .catch((err) => logger.error('Push notify (failed) failed:', err.message));
+    }
+  }
+
+  return result;
+}
+
+async function doPublish(postId) {
   const post = await findPostById(postId);
   if (!post) {
     throw new Error(`Post ${postId} not found`);
@@ -172,11 +200,36 @@ async function publishPost(postId) {
     });
   }
 
-  if (user.token_expiry && new Date(user.token_expiry).getTime() <= Date.now()) {
-    return updatePostStatus(postId, {
-      status: 'failed',
-      error_message: 'Your LinkedIn access token has expired. Please reconnect your LinkedIn account.',
-    });
+  let { accessToken, refreshToken } = userService.getDecryptedLinkedInTokens(user);
+
+  // Proactively refresh if the token is already expired, or expires within
+  // the next 5 minutes — cheaper than letting the LinkedIn API call fail
+  // first and retrying, and avoids a race where the token expires mid-publish.
+  const REFRESH_MARGIN_MS = 5 * 60 * 1000;
+  const isNearExpiry =
+    user.token_expiry && new Date(user.token_expiry).getTime() - Date.now() <= REFRESH_MARGIN_MS;
+
+  if (isNearExpiry) {
+    if (!refreshToken) {
+      return updatePostStatus(postId, {
+        status: 'failed',
+        error_message: 'Your LinkedIn access token has expired. Please reconnect your LinkedIn account.',
+      });
+    }
+    try {
+      const refreshed = await linkedinService.refreshAccessToken(refreshToken);
+      await userService.updateLinkedInTokens(user.id, refreshed);
+      accessToken = refreshed.access_token;
+    } catch (err) {
+      logger.error(
+        { err: err.response?.data || err.message, userId: user.id },
+        'LinkedIn token refresh failed'
+      );
+      return updatePostStatus(postId, {
+        status: 'failed',
+        error_message: 'Your LinkedIn access token expired and could not be refreshed. Please reconnect your LinkedIn account.',
+      });
+    }
   }
 
   await updatePostStatus(postId, { status: 'publishing' });
@@ -212,7 +265,7 @@ async function publishPost(postId) {
     });
   } catch (err) {
     const message = describeLinkedInError(err);
-    console.error(`Failed to publish post ${postId}:`, message);
+    logger.error(`Failed to publish post ${postId}:`, message);
     return updatePostStatus(postId, {
       status: 'failed',
       error_message: message,

@@ -31,17 +31,17 @@ export default function TopBar({ title }) {
   }
 
   return (
-    <header className="sticky top-0 z-20 flex items-center border-b border-slate-200 bg-white/95 px-4 py-3.5 backdrop-blur sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-20 flex items-center border-b border-slate-200 dark:border-neutral-800 bg-white/95 dark:bg-black/90 px-4 py-3.5 backdrop-blur sm:px-6 lg:px-8">
   <div className="flex shrink-0 items-center">
     {title && (
-      <h1 className="hidden text-base font-semibold text-slate-900 lg:block">
+      <h1 className="hidden text-base font-semibold text-slate-900 dark:text-neutral-100 lg:block">
         {title}
       </h1>
     )}
   </div>
       <div className="mx-6 flex-1">
     <form onSubmit={handleSearch} className="relative max-w-md">
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-neutral-600" />
 
       <input
         type="text"
@@ -49,7 +49,7 @@ export default function TopBar({ title }) {
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search posts, hashtags..."
         aria-label="Search posts"
-        className="w-full rounded-full border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-linkedin focus:bg-white focus:outline-none focus:ring-1 focus:ring-linkedin"
+        className="w-full rounded-full border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-900 py-2 pl-9 pr-3 text-sm text-slate-900 dark:text-neutral-100 placeholder:text-slate-400 dark:placeholder:text-neutral-600 focus:border-linkedin focus:dark:border-neutral-700 focus:bg-white focus:dark:bg-neutral-950 focus:outline-none focus:ring-1 focus:ring-linkedin focus:dark:ring-neutral-600"
       />
     </form>
   </div>
@@ -58,7 +58,7 @@ export default function TopBar({ title }) {
       <button
       type="button"
       aria-label="Notifications"
-      className="hidden rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 sm:flex"
+      className="hidden rounded-full p-2 text-slate-400 dark:text-neutral-600 hover:bg-slate-100 hover:dark:bg-neutral-800 hover:text-slate-600 hover:dark:text-neutral-400 sm:flex"
     >
       <Bell className="h-5 w-5" />
     </button>
@@ -69,29 +69,29 @@ export default function TopBar({ title }) {
         onClick={() => setMenuOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        className="flex items-center gap-2 rounded-full p-1 hover:bg-slate-100"
+        className="flex items-center gap-2 rounded-full p-1 hover:bg-slate-100 hover:dark:bg-neutral-800"
       >
         <Avatar src={user?.linkedin_picture} name={user?.name} size="sm" />
-        <ChevronDown className="hidden h-3.5 w-3.5 text-slate-400 sm:block" />
+        <ChevronDown className="hidden h-3.5 w-3.5 text-slate-400 dark:text-neutral-600 sm:block" />
       </button>
 
         {menuOpen && (
           <div
             role="menu"
-            className="absolute right-0 top-full mt-2 w-52 animate-scale-in rounded-xl border border-slate-200 bg-white p-1.5 shadow-soft-lg"
+            className="absolute right-0 top-full mt-2 w-52 animate-scale-in rounded-xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-1.5 shadow-soft-lg"
           >
             <div className="px-3 py-2">
-              <p className="truncate text-sm font-medium text-slate-900">{user?.name}</p>
-              <p className="truncate text-xs text-slate-500">{user?.email}</p>
+              <p className="truncate text-sm font-medium text-slate-900 dark:text-neutral-100">{user?.name}</p>
+              <p className="truncate text-xs text-slate-500 dark:text-neutral-500">{user?.email}</p>
             </div>
-            <div className="my-1 h-px bg-slate-100" />
+            <div className="my-1 h-px bg-slate-100 dark:bg-neutral-800" />
             <button
               role="menuitem"
               onClick={() => {
                 setMenuOpen(false);
                 navigate('/profile');
               }}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-600 hover:bg-slate-50"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-600 dark:text-neutral-400 hover:bg-slate-50 hover:dark:bg-neutral-900"
             >
               <UserIcon className="h-4 w-4" /> Profile
             </button>
@@ -101,15 +101,15 @@ export default function TopBar({ title }) {
                 setMenuOpen(false);
                 navigate('/settings');
               }}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-600 hover:bg-slate-50"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-600 dark:text-neutral-400 hover:bg-slate-50 hover:dark:bg-neutral-900"
             >
               <SettingsIcon className="h-4 w-4" /> Settings
             </button>
-            <div className="my-1 h-px bg-slate-100" />
+            <div className="my-1 h-px bg-slate-100 dark:bg-neutral-800" />
             <button
               role="menuitem"
               onClick={handleLogout}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-600 dark:text-red-400 hover:bg-red-50 hover:dark:bg-red-950/40"
             >
               <LogOut className="h-4 w-4" /> Log out
             </button>

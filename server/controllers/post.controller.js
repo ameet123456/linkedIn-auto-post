@@ -2,7 +2,15 @@ const path = require('path');
 const fs = require('fs');
 const postService = require('../services/post.service');
 const authService = require('../services/auth.service');
+const aiService = require('../services/ai.service');
+const postRenderer = require('../services/postRenderer.service');
+const aiGateway = require('../services/aiGateway.service');
+const pushService = require('../services/push.service');
+const automationService = require('../services/automation.service');
+const User = require('../models/User');
+const Post = require('../models/Post');
 const { UPLOAD_DIR } = require('../middleware/upload.middleware');
+const logger = require('../utils/logger');
 
 function publicImageUrl(filename) {
   return filename ? `/uploads/${filename}` : null;
@@ -12,7 +20,7 @@ function removeUploadedFile(filename) {
   if (!filename) return;
   const filePath = path.join(UPLOAD_DIR, filename);
   fs.unlink(filePath, (err) => {
-    if (err && err.code !== 'ENOENT') console.error('Failed to remove uploaded file:', err);
+    if (err && err.code !== 'ENOENT') logger.error('Failed to remove uploaded file:', err);
   });
 }
 
@@ -21,6 +29,45 @@ function assertLinkedInConnected(user) {
     return 'Connect your LinkedIn account before publishing or scheduling a post.';
   }
   return null;
+}
+
+/**
+ * POST /api/posts/generate
+ * JSON body: { topic }
+ * Drafts one post from a user-supplied topic. Does NOT save or publish
+ * anything — the caller reviews/edits the returned content in Compose,
+ * then explicitly saves/publishes/schedules it like any manually-typed post.
+ */
+async function generateDraft(req, res) {
+  const topic = typeof req.body?.topic === 'string' ? req.body.topic.trim() : '';
+
+  if (!topic) {
+    return res.status(400).json({ success: false, message: 'A topic/prompt is required.' });
+  }
+  if (topic.length > 500) {
+    return res.status(400).json({ success: false, message: 'Prompt is too long. Please keep it under 500 characters.' });
+  }
+
+  try {
+    const structuredPost = await aiService.generateFromPrompt(topic);
+    const content = postRenderer.renderPost(structuredPost);
+    res.json({ success: true, content });
+  } catch (err) {
+    // Don't forward err.message to the client — it can originate from a
+    // provider and, in edge cases, include request details we don't want
+    // to expose. Log server-side only; give the client a safe message.
+    logger.error('generateDraft error:', err.message);
+
+    if (err instanceof aiGateway.ValidationError) {
+      return res.status(400).json({ success: false, message: err.message });
+    }
+    if (err instanceof aiGateway.ProviderUnavailableError) {
+      // The AI Gateway already tried Gemini Key 1, Gemini Key 2, and Groq —
+      // this only fires once every configured provider is cooling down.
+      return res.status(503).json({ success: false, message: 'AI is temporarily busy. Please try again in a few minutes.' });
+    }
+    res.status(502).json({ success: false, message: 'Could not generate a post right now. Please try again.' });
+  }
 }
 
 /**
@@ -62,7 +109,7 @@ async function publishNow(req, res) {
       post: postService.toPublicPost(updated),
     });
   } catch (err) {
-    console.error('publishNow error:', err);
+    logger.error('publishNow error:', err);
     return res.status(500).json({ success: false, message: 'Something went wrong while publishing your post.' });
   }
 }
@@ -111,13 +158,22 @@ async function schedule(req, res) {
       scheduledFor: scheduledDate.toISOString(),
     });
 
+    const timeLabel = scheduledDate.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: 'Asia/Kolkata',
+    });
+    pushService
+      .notifyUser(req.user.id, { title: 'Post scheduled', body: `Your post has been scheduled for ${timeLabel}.` })
+      .catch((err) => logger.error('Push notify (scheduled) failed:', err.message));
+
     return res.status(201).json({
       success: true,
       message: 'Post scheduled successfully.',
       post: postService.toPublicPost(post),
     });
   } catch (err) {
-    console.error('schedule error:', err);
+    logger.error('schedule error:', err);
     return res.status(500).json({ success: false, message: 'Something went wrong while scheduling your post.' });
   }
 }
@@ -130,7 +186,7 @@ async function getPosts(req, res) {
     const posts = await postService.listPostsForUser(req.user.id);
     return res.json({ success: true, posts: posts.map(postService.toPublicPost) });
   } catch (err) {
-    console.error('getPosts error:', err);
+    logger.error('getPosts error:', err);
     return res.status(500).json({ success: false, message: 'Could not load your posts.' });
   }
 }
@@ -159,7 +215,7 @@ async function retry(req, res) {
       post: postService.toPublicPost(updated),
     });
   } catch (err) {
-    console.error('retry error:', err);
+    logger.error('retry error:', err);
     return res.status(500).json({ success: false, message: 'Something went wrong while retrying this post.' });
   }
 }
@@ -175,7 +231,7 @@ async function getPostById(req, res) {
     }
     return res.json({ success: true, post: postService.toPublicPost(post) });
   } catch (err) {
-    console.error('getPostById error:', err);
+    logger.error('getPostById error:', err);
     return res.status(500).json({ success: false, message: 'Could not load this post.' });
   }
 }
@@ -208,7 +264,7 @@ async function saveDraft(req, res) {
       post: postService.toPublicPost(post),
     });
   } catch (err) {
-    console.error('saveDraft error:', err);
+    logger.error('saveDraft error:', err);
     if (req.file) removeUploadedFile(req.file.filename);
     return res.status(500).json({ success: false, message: 'Something went wrong while saving your draft.' });
   }
@@ -285,7 +341,7 @@ async function updatePost(req, res) {
       post: postService.toPublicPost(updated),
     });
   } catch (err) {
-    console.error('updatePost error:', err);
+    logger.error('updatePost error:', err);
     if (req.file) removeUploadedFile(req.file.filename);
     return res.status(500).json({ success: false, message: 'Something went wrong while updating this post.' });
   }
@@ -323,13 +379,17 @@ async function publishExisting(req, res) {
       post: postService.toPublicPost(updated),
     });
   } catch (err) {
-    console.error('publishExisting error:', err);
+    logger.error('publishExisting error:', err);
     return res.status(500).json({ success: false, message: 'Something went wrong while publishing this post.' });
   }
 }
 
 /**
- * POST /api/posts/:id/cancel — scheduled -> draft. Never deletes the post.
+ * POST /api/posts/:id/cancel — scheduled or pending-approval -> draft.
+ * Never deletes the post. (AI Auto Post "review" mode posts are
+ * pending_approval until approved; rejecting one from the queue view also
+ * goes through this same cancel, same as cancelling a manually scheduled
+ * post — no separate "reject" endpoint needed.)
  */
 async function cancel(req, res) {
   try {
@@ -337,19 +397,65 @@ async function cancel(req, res) {
     if (!post) {
       return res.status(404).json({ success: false, message: 'Post not found.' });
     }
-    if (post.status !== 'scheduled') {
-      return res.status(400).json({ success: false, message: 'Only scheduled posts can be cancelled.' });
+    if (post.status !== 'scheduled' && post.status !== 'pending_approval') {
+      return res.status(400).json({ success: false, message: 'Only scheduled or pending-approval posts can be cancelled.' });
     }
 
     const updated = await postService.cancelSchedule(post.id);
     return res.json({
       success: true,
-      message: 'Schedule cancelled. Post moved to drafts.',
+      message: 'Moved to drafts.',
       post: postService.toPublicPost(updated),
     });
   } catch (err) {
-    console.error('cancel error:', err);
+    logger.error('cancel error:', err);
     return res.status(500).json({ success: false, message: 'Something went wrong while cancelling this schedule.' });
+  }
+}
+
+/**
+ * POST /api/posts/:id/approve — AI Auto Post "review" mode only.
+ * pending_approval -> scheduled, with the schedule time computed the same
+ * way the automation scheduler computes any other slot (respects the
+ * user's posting window/days/timezone/frequency), unless the client
+ * supplies its own `scheduledFor` (e.g. the user picked a specific time in
+ * the queue view).
+ */
+async function approve(req, res) {
+  try {
+    const post = await postService.findPostByIdForUser(req.params.id, req.user.id);
+    if (!post) {
+      return res.status(404).json({ success: false, message: 'Post not found.' });
+    }
+    if (post.status !== 'pending_approval') {
+      return res.status(400).json({ success: false, message: 'Only pending-approval posts can be approved.' });
+    }
+
+    let scheduledFor = req.body?.scheduledFor ? new Date(req.body.scheduledFor) : null;
+    if (!scheduledFor || Number.isNaN(scheduledFor.getTime())) {
+      const user = await User.findById(req.user.id);
+      const automation = await automationService.resolveAutomation(user);
+      const latest = await Post.findOne({
+        origin: 'ai',
+        status: { $in: ['scheduled', 'published'] },
+        user_id: req.user.id,
+      }).sort({ scheduled_for: -1 });
+      scheduledFor = automationService.computeNextSlot(automation, new Date(), latest?.scheduled_for || null);
+    }
+
+    const updated = await postService.updatePostFields(post.id, {
+      scheduledFor: scheduledFor.toISOString(),
+      scheduledForProvided: true,
+    });
+
+    return res.json({
+      success: true,
+      message: 'Post approved and scheduled.',
+      post: postService.toPublicPost(updated),
+    });
+  } catch (err) {
+    logger.error('approve error:', err);
+    return res.status(500).json({ success: false, message: 'Something went wrong while approving this post.' });
   }
 }
 
@@ -371,7 +477,7 @@ async function remove(req, res) {
 
     return res.json({ success: true, message: 'Post deleted.' });
   } catch (err) {
-    console.error('remove error:', err);
+    logger.error('remove error:', err);
     return res.status(500).json({ success: false, message: 'Something went wrong while deleting this post.' });
   }
 }
@@ -386,5 +492,7 @@ module.exports = {
   updatePost,
   publishExisting,
   cancel,
+  approve,
   remove,
+  generateDraft,
 };

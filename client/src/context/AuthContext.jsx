@@ -26,30 +26,51 @@ export function AuthProvider({ children }) {
     })();
   }, [fetchMe]);
 
+  // The server sets an HttpOnly cookie on register/login/logout — the
+  // frontend never reads, stores, or sends the JWT itself. `withCredentials`
+  // on the shared axios instance (api/axios.js) is what makes the browser
+  // attach/receive that cookie automatically on every request.
   async function register(name, email, password) {
     const { data } = await api.post('/auth/register', { name, email, password });
-    if (data.token) localStorage.setItem('token', data.token);
     setUser(data.user);
     return data;
   }
 
   async function login(email, password) {
     const { data } = await api.post('/auth/login', { email, password });
-    if (data.token) localStorage.setItem('token', data.token);
     setUser(data.user);
     return data;
   }
 
   async function logout() {
     try {
-      await api.post('/auth/logout');
+      await api.post('/auth/logout'); // clears the HttpOnly cookie server-side
     } finally {
-      localStorage.removeItem('token');
       setUser(null);
     }
   }
 
-  const value = { user, setUser, loading, register, login, logout, refreshUser: fetchMe };
+  async function resendVerification() {
+    const { data } = await api.post('/auth/resend-verification');
+    return data;
+  }
+
+  async function changePassword(currentPassword, newPassword) {
+    const { data } = await api.patch('/auth/change-password', { currentPassword, newPassword });
+    return data;
+  }
+
+  const value = {
+    user,
+    setUser,
+    loading,
+    register,
+    login,
+    logout,
+    refreshUser: fetchMe,
+    resendVerification,
+    changePassword,
+  };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

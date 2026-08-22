@@ -19,7 +19,10 @@ import {
   updatePost,
   publishExisting,
   cancelSchedule,
+  generateDraft,
 } from '../api/postApi';
+
+const DEMO_PROMPT = 'Create a LinkedIn post about how AI is transforming higher education in India.';
 
 // Zero-pad to 2 digits, for building the <input type="date"/time"> values
 // below (both need "04" not "4").
@@ -63,6 +66,13 @@ export default function Compose() {
   const [existingImageUrl, setExistingImageUrl] = useState(null); // from server (edit mode)
   const [imageRemoved, setImageRemoved] = useState(false);
 
+  // Manual "generate from a prompt" entry point, new posts only. Purely a
+  // convenience that fills the editor below — the user still reviews/edits
+  // and explicitly publishes/schedules/drafts like any typed post.
+  const [showPromptBox, setShowPromptBox] = useState(!isEditing);
+  const [promptText, setPromptText] = useState('');
+  const [generating, setGenerating] = useState(false);
+
   const [mode, setMode] = useState(null); // null | 'schedule'
   const [{ date, time }, setScheduleParts] = useState(defaultScheduleParts());
   const [submitting, setSubmitting] = useState(null); // null | 'publish' | 'schedule' | 'draft' | 'cancel'
@@ -100,6 +110,20 @@ export default function Compose() {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  async function handleGenerate() {
+    if (!promptText.trim() || generating) return;
+    setGenerating(true);
+    try {
+      const { data } = await generateDraft(promptText.trim());
+      setContent(data.content);
+      setShowPromptBox(false);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Could not generate a post. Try rewording your prompt.');
+    } finally {
+      setGenerating(false);
+    }
+  }
 
   function handleImageChange(file) {
     setImage(file);
@@ -216,17 +240,17 @@ export default function Compose() {
   return (
     <AppShell title={isEditing ? 'Edit Post' : 'Compose'}>
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-neutral-100">
           {isEditing ? 'Edit Post' : 'Compose'}
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-500 dark:text-neutral-500">
           {isEditing
             ? 'Update your content, image, or schedule.'
             : 'Write a post and publish it now, or schedule it for later.'}
         </p>
 
         {!linkedinConnected && (
-          <div className="mt-6 flex items-start gap-2.5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-700">
+          <div className="mt-6 flex items-start gap-2.5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               You need to connect your LinkedIn account before you can publish or schedule posts.{' '}
@@ -235,6 +259,46 @@ export default function Compose() {
               </Link>
             </span>
           </div>
+        )}
+
+        {!loadingPost && !isEditing && showPromptBox && (
+          <Card as="section" className="mt-6 space-y-3">
+            <div>
+              <h2 className="text-sm font-medium text-slate-900 dark:text-neutral-100">What do you want to post about?</h2>
+              <p className="mt-0.5 text-sm text-slate-500 dark:text-neutral-500">
+                Describe a topic and AI will draft a post you can review and edit below.
+              </p>
+            </div>
+            <textarea
+              rows={3}
+              value={promptText}
+              onChange={(e) => setPromptText(e.target.value)}
+              placeholder={DEMO_PROMPT}
+              className="w-full rounded-lg border border-slate-300 dark:border-neutral-700 px-3 py-2 text-sm focus:border-linkedin focus:dark:border-neutral-700 focus:outline-none focus:ring-1 focus:ring-linkedin focus:dark:ring-neutral-600"
+            />
+            <div className="flex flex-wrap gap-3">
+              <Button onClick={handleGenerate} disabled={!promptText.trim() || generating}>
+                {generating ? 'Generating...' : 'Generate'}
+              </Button>
+              <Button
+                variant="secondary"
+                type="button"
+                onClick={() => setPromptText(DEMO_PROMPT)}
+                disabled={generating}
+              >
+                Use demo prompt
+              </Button>
+              <Button
+                variant="secondary"
+                type="button"
+                className="ml-auto"
+                onClick={() => setShowPromptBox(false)}
+                disabled={generating}
+              >
+                Write manually instead
+              </Button>
+            </div>
+          </Card>
         )}
 
         {loadingPost ? (
@@ -280,7 +344,7 @@ export default function Compose() {
                   )}
                 </div>
               ) : (
-                <form onSubmit={handleSchedule} className="hidden space-y-4 border-t border-slate-100 pt-4 lg:block">
+                <form onSubmit={handleSchedule} className="hidden space-y-4 border-t border-slate-100 dark:border-neutral-800 pt-4 lg:block">
                   <div className="grid grid-cols-2 gap-3">
                     <Input
                       label="Date"
@@ -337,7 +401,7 @@ export default function Compose() {
 
       {/* Sticky mobile action bar */}
       {!loadingPost && (
-        <div className="pb-safe fixed inset-x-0 bottom-16 z-20 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+        <div className="pb-safe fixed inset-x-0 bottom-16 z-20 border-t border-slate-200 dark:border-neutral-800 bg-white/95 dark:bg-black/90 px-4 py-3 backdrop-blur lg:hidden">
           {mode !== 'schedule' ? (
             <div className="flex gap-2">
               <Button variant="secondary" size="sm" onClick={handleSaveDraft} disabled={!canSaveDraft} className="flex-1">
@@ -365,14 +429,14 @@ export default function Compose() {
                   value={date}
                   min={defaultScheduleParts(new Date()).date}
                   onChange={(e) => setScheduleParts((prev) => ({ ...prev, date: e.target.value }))}
-                  className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm focus:border-linkedin focus:outline-none focus:ring-1 focus:ring-linkedin"
+                  className="w-full rounded-lg border border-slate-300 dark:border-neutral-700 px-2.5 py-2 text-sm focus:border-linkedin focus:dark:border-neutral-700 focus:outline-none focus:ring-1 focus:ring-linkedin focus:dark:ring-neutral-600"
                 />
                 <input
                   type="time"
                   required
                   value={time}
                   onChange={(e) => setScheduleParts((prev) => ({ ...prev, time: e.target.value }))}
-                  className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm focus:border-linkedin focus:outline-none focus:ring-1 focus:ring-linkedin"
+                  className="w-full rounded-lg border border-slate-300 dark:border-neutral-700 px-2.5 py-2 text-sm focus:border-linkedin focus:dark:border-neutral-700 focus:outline-none focus:ring-1 focus:ring-linkedin focus:dark:ring-neutral-600"
                 />
               </div>
               <div className="flex gap-2">

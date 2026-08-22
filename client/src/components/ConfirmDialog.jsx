@@ -18,7 +18,7 @@ export default function ConfirmDialog({
 }) {
   return (
     <Modal open={open} onClose={loading ? undefined : onCancel} title={title}>
-      {message && <p className="mt-1 text-sm text-slate-600">{message}</p>}
+      {message && <p className="mt-1 text-sm text-slate-600 dark:text-neutral-400">{message}</p>}
 
       <div className="mt-6 flex justify-end gap-3">
         <Button variant="secondary" onClick={onCancel} disabled={loading}>

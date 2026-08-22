@@ -14,17 +14,7 @@ export function resolveImageUrl(imageUrl) {
 
 const api = axios.create({
   baseURL: API_URL,
-  withCredentials: true, // send/receive the httpOnly JWT cookie
-});
-
-// Also attach a Bearer token if we have one cached (belt-and-suspenders,
-// useful in case third-party cookies are blocked by the browser).
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
+  withCredentials: true, // browser sends/receives the HttpOnly JWT cookie automatically
 });
 
 export default api;

@@ -1,27 +1,16 @@
 const cron = require('node-cron');
 const aiQueueService = require('./aiQueue.service');
+const logger = require('../utils/logger');
 
 let task = null;
 
 async function checkAndGenerate() {
   try {
-    const queued = await aiQueueService.countQueuedAiPosts();
-    if (queued >= aiQueueService.QUEUE_THRESHOLD) return;
-
-    console.log(
-      `AI scheduler: queued AI posts (${queued}) below threshold (${aiQueueService.QUEUE_THRESHOLD}); generating more.`
-    );
-    const result = await aiQueueService.generateAndQueuePosts();
-    console.log(
-      `AI scheduler: found ${result.candidatesFound} candidates, queued ${result.queued}, skipped ${result.skippedDuplicates} duplicates.`
-    );
+    await aiQueueService.runGenerationCycle(); // loops every opted-in user, isolates per-user failures internally
   } catch (err) {
-    console.error("========== GEMINI ERROR ==========");
-console.error("Message:", err.message);
-console.error("Code:", err.code);
-console.error("Status:", err.response?.status);
-console.error("Data:", err.response?.data);
-console.error("Stack:", err.stack);
+    logger.error("========== AI SCHEDULER ERROR ==========");
+    logger.error("Message:", err.message);
+    logger.error("Stack:", err.stack);
   }
 }
 
@@ -40,14 +29,14 @@ console.error("Stack:", err.stack);
  */
 function startAiScheduler() {
   if (process.env.AUTO_START === 'false') {
-    console.log('AI scheduler: AUTO_START=false — automatic generation disabled. Use /api/dev endpoints for local testing.');
+    logger.info('AI scheduler: AUTO_START=false — automatic generation disabled. Use /api/dev endpoints for local testing.');
     return null;
   }
   if (task) return task;
 
   task = cron.schedule('*/5 * * * *', checkAndGenerate);
   checkAndGenerate(); // also run once at boot so a fresh queue fills immediately
-  console.log('AI scheduler started: checking queue threshold every 5 minutes.');
+  logger.info('AI scheduler started: checking queue threshold every 5 minutes.');
   return task;
 }
 

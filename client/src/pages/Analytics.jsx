@@ -16,7 +16,7 @@ function PlaceholderBars() {
   return (
     <div className="flex h-40 items-end gap-2.5">
       {heights.map((h, i) => (
-        <div key={i} className="flex-1 rounded-t-md bg-slate-100" style={{ height: `${h}%` }} />
+        <div key={i} className="flex-1 rounded-t-md bg-slate-100 dark:bg-neutral-800" style={{ height: `${h}%` }} />
       ))}
     </div>
   );
@@ -42,8 +42,8 @@ export default function Analytics() {
     <AppShell title="Analytics">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Analytics</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-neutral-100">Analytics</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-neutral-500">
             A preview of what's coming — this page isn't connected to live data yet.
           </p>
         </div>
@@ -59,12 +59,12 @@ export default function Analytics() {
           {OVERVIEW.map((stat) => (
             <Card key={stat.label} padding="p-5">
               <div className="flex items-center gap-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 dark:bg-neutral-800 text-slate-400 dark:text-neutral-600">
                   <stat.icon className="h-5 w-5" />
                 </span>
                 <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{stat.label}</p>
-                  <p className="mt-0.5 text-lg font-semibold text-slate-300">—</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-neutral-600">{stat.label}</p>
+                  <p className="mt-0.5 text-lg font-semibold text-slate-300 dark:text-neutral-700">—</p>
                 </div>
               </div>
             </Card>
@@ -78,7 +78,7 @@ export default function Analytics() {
           <SectionHeader title="Engagement" />
           <Card className="mt-4">
             <PlaceholderBars />
-            <p className="mt-4 text-center text-xs text-slate-400">Engagement over time will appear here</p>
+            <p className="mt-4 text-center text-xs text-slate-400 dark:text-neutral-600">Engagement over time will appear here</p>
           </Card>
         </section>
 
@@ -87,7 +87,7 @@ export default function Analytics() {
           <SectionHeader title="Reach" />
           <Card className="mt-4">
             <PlaceholderLine />
-            <p className="mt-4 text-center text-xs text-slate-400">Reach trend will appear here</p>
+            <p className="mt-4 text-center text-xs text-slate-400 dark:text-neutral-600">Reach trend will appear here</p>
           </Card>
         </section>
       </div>
@@ -98,11 +98,11 @@ export default function Analytics() {
           <SectionHeader title="Top posts" />
           <Card className="mt-4 space-y-3">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="flex items-center gap-3 border-b border-slate-100 pb-3 last:border-0 last:pb-0">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-semibold text-slate-400">
+              <div key={i} className="flex items-center gap-3 border-b border-slate-100 dark:border-neutral-800 pb-3 last:border-0 last:pb-0">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-neutral-800 text-xs font-semibold text-slate-400 dark:text-neutral-600">
                   {i}
                 </span>
-                <div className="h-3 flex-1 rounded bg-slate-100" />
+                <div className="h-3 flex-1 rounded bg-slate-100 dark:bg-neutral-800" />
               </div>
             ))}
           </Card>
@@ -112,7 +112,7 @@ export default function Analytics() {
         <section>
           <SectionHeader title="Posting times" />
           <Card className="mt-4">
-            <div className="flex items-center gap-2 text-slate-400">
+            <div className="flex items-center gap-2 text-slate-400 dark:text-neutral-600">
               <Clock3 className="h-4 w-4" />
               <p className="text-sm">Your best times to post will show up once analytics is live.</p>
             </div>

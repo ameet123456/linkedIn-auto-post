@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const logger = require('../utils/logger');
 
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017';
 const MONGODB_DB_NAME = process.env.MONGODB_DB_NAME || 'linkedconnect';
@@ -13,7 +14,7 @@ mongoose.set('strictQuery', true);
  */
 async function connectDB() {
   await mongoose.connect(MONGODB_URI, { dbName: MONGODB_DB_NAME });
-  console.log(`MongoDB connected: ${MONGODB_DB_NAME}`);
+  logger.info(`MongoDB connected: ${MONGODB_DB_NAME}`);
   return mongoose.connection;
 }
 

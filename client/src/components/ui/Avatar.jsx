@@ -20,7 +20,7 @@ export default function Avatar({ src, name, size = 'md', className = '' }) {
 
   return (
     <div
-      className={`flex shrink-0 items-center justify-center rounded-full bg-linkedin-light font-semibold text-linkedin ${sizeClass} ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-full bg-linkedin-light dark:bg-neutral-800 font-semibold text-linkedin dark:text-neutral-300 ${sizeClass} ${className}`}
       aria-hidden="true"
     >
       {name?.[0]?.toUpperCase() || '?'}

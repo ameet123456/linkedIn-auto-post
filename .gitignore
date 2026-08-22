@@ -40,5 +40,9 @@ coverage/
 # Render
 .render/
 
+# User-uploaded post images (server/uploads) — runtime content, not source
+server/uploads/*
+!server/uploads/.gitkeep
+
 # Misc
 *.tmp

@@ -18,6 +18,14 @@ body {
   border-radius: 4px;
 }
 
+/* Dark mode is scoped to the authenticated app shell (a `.dark` class on
+   AppShell's own root), never to <html>/<body> — the public homepage,
+   login, and register pages stay light regardless of this setting.
+   Focus rings go neutral in dark mode rather than brand blue. */
+.dark :focus-visible {
+  outline-color: #737373;
+}
+
 /* Skeleton shimmer */
 .skeleton {
   @apply relative overflow-hidden bg-slate-200/70;
@@ -29,6 +37,17 @@ body {
   );
   background-size: 200% 100%;
   animation: shimmer 1.8s ease-in-out infinite;
+}
+
+.dark .skeleton {
+  @apply bg-neutral-800/70;
+  background-image: linear-gradient(
+    90deg,
+    rgba(23, 23, 23, 0.6) 0%,
+    rgba(38, 38, 38, 0.9) 50%,
+    rgba(23, 23, 23, 0.6) 100%
+  );
+  background-size: 200% 100%;
 }
 
 /* Hide scrollbar for the mobile filter-pill row, keep it scrollable */

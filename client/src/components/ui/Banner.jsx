@@ -1,8 +1,8 @@
 const TONES = {
-  success: 'bg-emerald-50 text-emerald-700',
-  error: 'bg-red-50 text-red-600',
-  warning: 'bg-amber-50 text-amber-700',
-  info: 'bg-blue-50 text-blue-700',
+  success: 'bg-emerald-50 text-emerald-700 dark:text-emerald-400',
+  error: 'bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400',
+  warning: 'bg-amber-50 text-amber-700 dark:text-amber-400',
+  info: 'bg-blue-50 dark:bg-neutral-900 text-blue-700 dark:text-neutral-300',
 };
 
 /**

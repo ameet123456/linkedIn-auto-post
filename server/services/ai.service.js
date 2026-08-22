@@ -1,9 +1,21 @@
-const axios = require("axios");
+const aiGateway = require("./aiGateway.service");
+const logger = require('../utils/logger');
 
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-const GEMINI_ENDPOINT = (model) =>
-  `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+/**
+ * Item 40 — lightweight source verification. A real fact-check would need a
+ * second Gemini call (ruled out), so this is the cheap check we CAN do:
+ * reject any candidate whose url isn't even a well-formed absolute http(s)
+ * URL, rather than trusting whatever string Gemini returned.
+ */
+function isValidHttpUrl(value) {
+  if (typeof value !== "string") return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 function buildPrompt(count) {
   return `
@@ -124,18 +136,23 @@ Every object MUST be:
   "source": string,
   "url": string,
   "publishedDate": string,
-  "linkedinPost": string,
+  "tone": string,
+  "hook": string,
+  "body": string,
+  "cta": string,
   "hashtags": string[],
   "imagePrompt": string
 }
+
+Do NOT combine hook, body, and cta into one field. They are returned separately so the application can assemble and, later, re-edit them independently.
 
 ====================================================
 LINKEDIN POST RULES
 ====================================================
 
-Write ONE complete LinkedIn post for each news article.
+Together, hook + body + cta form ONE complete LinkedIn post.
 
-Length:
+Length (combined):
 500–900 characters.
 
 The writing should sound like an experienced education leader sharing insights on LinkedIn.
@@ -148,36 +165,22 @@ MANDATORY STRUCTURE
 
 Follow EXACTLY this structure:
 
-Paragraph 1
+"hook" (1 paragraph)
 - Start with a strong hook.
 - Maximum 2 short sentences.
 
-(blank line)
+"body" (3 paragraphs, separated by one blank line each)
+- Paragraph 1: Explain what happened. Maximum 2 short sentences.
+- Paragraph 2: Explain why this matters for students, educators, institutions or the education ecosystem. Maximum 2 short sentences.
+- Paragraph 3: Share one professional insight, lesson or future implication. Maximum 2 short sentences.
 
-Paragraph 2
-- Explain what happened.
-- Maximum 2 short sentences.
+"cta" (1 paragraph)
+- ONE thoughtful discussion question. Nothing else.
 
-(blank line)
+"tone"
+- One word/phrase describing this post's personality, chosen from the WRITING STYLE rotation below.
 
-Paragraph 3
-- Explain why this matters for students, educators, institutions or the education ecosystem.
-- Maximum 2 short sentences.
-
-(blank line)
-
-Paragraph 4
-- Share one professional insight, lesson or future implication.
-- Maximum 2 short sentences.
-
-(blank line)
-
-Paragraph 5
-- End with ONE thoughtful discussion question.
-
-There MUST be exactly one blank line between every paragraph.
-
-Never return one large block of text.
+Never return one large block of text in any field.
 
 ----------------------------------------------------
 WRITING STYLE
@@ -237,7 +240,7 @@ Never include:
 - Emojis
 - Bullet points
 - Numbered lists
-- Hashtags inside linkedinPost
+- Hashtags inside hook, body, or cta
 
 Never repeat the article headline.
 
@@ -253,23 +256,21 @@ Readers should understand the complete context without visiting another website.
 QUALITY CHECK
 ----------------------------------------------------
 
-Before returning each linkedinPost verify that:
+Before returning each post (hook + body + cta) verify that:
 
-✓ It has exactly 5 paragraphs.
-
-✓ Every paragraph is separated by one blank line.
+✓ hook is exactly 1 paragraph, body is exactly 3 paragraphs separated by one blank line each, cta is exactly 1 paragraph.
 
 ✓ No paragraph contains more than 2 sentences.
 
 ✓ Every sentence contains fewer than 25 words.
 
-✓ There are NO URLs.
+✓ There are NO URLs in hook, body, or cta.
 
 ✓ There is NO "Read more".
 
 ✓ There is NO "According to".
 
-✓ There are NO hashtags.
+✓ There are NO hashtags in hook, body, or cta.
 
 ✓ It reads naturally on LinkedIn mobile.
 
@@ -329,6 +330,24 @@ IMPORTANT
 `;
 }
 
+/**
+ * Single-topic generation for the manual "Compose from a prompt" flow.
+ * Unlike generateCandidatePosts (news search, many candidates, used by the
+ * background scheduler), this takes one user-supplied topic and returns one
+ * structured draft for the user to review/edit before publishing or
+ * scheduling — nothing here saves a post or talks to LinkedIn.
+ *
+ * This now delegates entirely to the AI Gateway (Gemini Key 1 -> Gemini
+ * Key 2 -> Groq, cooldown-aware) instead of calling Gemini directly — the
+ * gateway is also what the public homepage demo calls, so both paths
+ * produce content through the exact same provider logic. The final flat
+ * string handed back to the caller is assembled by the same postRenderer
+ * used for the news pipeline, so all three generators render identically.
+ */
+async function generateFromPrompt(topic) {
+  return aiGateway.generatePost({ topic });
+}
+
 function extractJsonArray(text) {
   if (!text) return [];
   let cleaned = text.trim();
@@ -343,7 +362,7 @@ function extractJsonArray(text) {
     const parsed = JSON.parse(cleaned.slice(start, end + 1));
     return Array.isArray(parsed) ? parsed : [];
   } catch (err) {
-    console.error(
+    logger.error(
       "ai.service: failed to parse Gemini JSON output:",
       err.message
     );
@@ -352,60 +371,31 @@ function extractJsonArray(text) {
 }
 
 /**
- * THE single Gemini API call for this entire feature, per the PRD. Uses
- * Google Search grounding (the "google_search" tool) so results are based
- * on live search results rather than the model's training data, and asks
- * for every candidate post in one response — no follow-up calls, no
- * multi-step chains, no agents.
+ * THE single Gemini call for this feature. Uses Google Search grounding
+ * (the "google_search" tool) so results are based on live search results
+ * rather than the model's training data, and asks for every candidate post
+ * in one response — no follow-up calls, no multi-step chains, no agents.
+ *
+ * Goes through the AI Gateway's generateWithGeminiSearch(), which is
+ * Gemini Key 1 -> Gemini Key 2 cooldown-aware fallback. Deliberately no
+ * Groq fallback here — see the comment on generateWithGeminiSearch for why
+ * search grounding can't be replicated by Groq.
  *
  * Note: `imagePrompt` is returned by Gemini and passed through untouched,
  * but nothing in this feature calls an image-generation model with it —
- * doing so would require a second AI call, which the PRD's "exactly ONE
- * Gemini API call" rule rules out. It's kept only as metadata in case a
- * later phase wants it.
+ * image generation is out of scope for this product. It's kept only as
+ * metadata in case a later phase wants it.
  */
 async function generateCandidatePosts(count = 15) {
-  if (!GEMINI_API_KEY) {
-    throw new Error("GEMINI_API_KEY is not set.");
-  }
-
   const cappedCount = Math.min(Number(count) || 15, 15);
 
   try {
-    console.log("Calling Gemini...");
+    logger.info("Calling Gemini (via AI Gateway)...");
     console.time("Gemini Request");
 
-    const response = await axios.post(
-      GEMINI_ENDPOINT(GEMINI_MODEL),
-      {
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: buildPrompt(cappedCount) }],
-          },
-        ],
-        tools: [{ google_search: {} }],
-        generationConfig: {
-          temperature: 0.7,
-          topP: 0.9,
-        },
-      },
-      {
-        params: { key: GEMINI_API_KEY },
-        timeout: 180000,
-      }
-    );
-
+    const text = await aiGateway.generateWithGeminiSearch({ promptText: buildPrompt(cappedCount) });
     console.timeEnd("Gemini Request");
-    console.log("Gemini responded.");
-
-    const parts = response.data?.candidates?.[0]?.content?.parts || [];
-    const text = parts.map((p) => p.text || "").join("\n");
-
-    // 👇 Debug: print the exact response from Gemini
-    console.log("========== GEMINI RAW RESPONSE ==========");
-    console.log(text);
-    console.log("=========================================");
+    logger.info("Gemini responded.");
 
     const candidates = extractJsonArray(text);
 
@@ -413,19 +403,33 @@ async function generateCandidatePosts(count = 15) {
       .filter(
         (c) =>
           c &&
-          typeof c.url === "string" &&
-          typeof c.linkedinPost === "string" &&
-          c.linkedinPost.trim()
+          isValidHttpUrl(c.url) &&
+          typeof c.hook === "string" && c.hook.trim() &&
+          typeof c.body === "string" && c.body.trim() &&
+          typeof c.cta === "string" && c.cta.trim()
       )
-      .slice(0, cappedCount);
+      .slice(0, cappedCount)
+      .map((c) => ({
+        platform: "linkedin",
+        contentType: "news",
+        topic: c.headline || "",
+        tone: c.tone || "",
+        hook: c.hook.trim(),
+        body: c.body.trim(),
+        cta: c.cta.trim(),
+        hashtags: Array.isArray(c.hashtags) ? c.hashtags.filter((h) => typeof h === "string") : [],
+        source_url: c.url,
+        source_name: c.source || null,
+        image_prompt: c.imagePrompt || null,
+      }));
   } catch (err) {
-    console.error("========== GEMINI ERROR ==========");
-    console.error("Message:", err.message);
-    console.error("Code:", err.code);
-    console.error("Status:", err.response?.status);
-    console.error("Response:", err.response?.data);
+    logger.error("========== GEMINI ERROR ==========");
+    logger.error("Message:", err.message);
+    logger.error("Code:", err.code);
+    logger.error("Status:", err.response?.status);
+    logger.error("Response:", err.response?.data);
     throw err;
   }
 }
 
-module.exports = { generateCandidatePosts };
+module.exports = { generateCandidatePosts, generateFromPrompt };

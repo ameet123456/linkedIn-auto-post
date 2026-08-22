@@ -8,7 +8,7 @@ export default function Card({
 }) {
   return (
     <Component
-      className={`rounded-2xl border border-slate-200 bg-white shadow-soft ${padding} ${
+      className={`rounded-2xl border border-slate-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-soft ${padding} ${
         hover ? 'transition-shadow duration-200 hover:shadow-soft-lg' : ''
       } ${className}`}
       {...props}

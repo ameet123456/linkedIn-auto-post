@@ -68,6 +68,11 @@ export default function Login() {
             placeholder="••••••••"
             autoComplete="current-password"
           />
+          <div className="flex justify-end">
+            <Link to="/forgot-password" className="text-xs font-medium text-linkedin hover:underline">
+              Forgot password?
+            </Link>
+          </div>
           <Button type="submit" fullWidth loading={loading}>
             {loading ? 'Logging in...' : 'Log in'}
           </Button>

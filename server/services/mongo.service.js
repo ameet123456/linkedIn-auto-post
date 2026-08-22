@@ -6,21 +6,24 @@ function hashUrl(url) {
 }
 
 /**
- * Per the PRD: contentHash = SHA256(url). If the hash already exists,
- * skip (duplicate); otherwise store it and treat the URL as new.
+ * Per the PRD: contentHash = SHA256(url). If this user has already seen the
+ * hash, skip (duplicate); otherwise store it and treat the URL as new for
+ * them. Scoped per user_id — the same URL can be independently claimed by
+ * different users' AI queues.
  *
- * Returns true  -> URL is new, has been recorded, safe to queue.
- * Returns false -> URL was already seen, caller should skip it.
+ * Returns true  -> URL is new for this user, has been recorded, safe to queue.
+ * Returns false -> this user already saw the URL, caller should skip it.
  *
  * Uses the same shared Mongoose connection as every other model now — the
- * unique index on contentHash (declared on the model) still makes this
- * atomic: two overlapping generation runs can never both "win" on the same
- * URL.
+ * unique (user_id, contentHash) index on the model still makes this atomic:
+ * two overlapping generation runs for the same user can never both "win" on
+ * the same URL.
  */
-async function registerIfNew(url, meta = {}) {
+async function registerIfNew(userId, url, meta = {}) {
   const contentHash = hashUrl(url);
   try {
     await ContentHash.create({
+      user_id: userId,
       contentHash,
       url,
       headline: meta.headline || null,
@@ -28,7 +31,7 @@ async function registerIfNew(url, meta = {}) {
     });
     return true;
   } catch (err) {
-    if (err.code === 11000) return false; // duplicate key -> already seen
+    if (err.code === 11000) return false; // duplicate key -> this user already saw it
     throw err;
   }
 }

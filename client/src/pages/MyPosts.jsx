@@ -150,8 +150,8 @@ export default function MyPosts() {
     <AppShell title="My Posts">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">My Posts</h1>
-          <p className="mt-1 text-sm text-slate-500">All your published, scheduled, and draft LinkedIn posts.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-neutral-100">My Posts</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-neutral-500">All your published, scheduled, and draft LinkedIn posts.</p>
         </div>
         <Button as={Link} to="/compose" icon={Plus} className="hidden sm:inline-flex">
           New Post
@@ -191,7 +191,7 @@ export default function MyPosts() {
       <div className="mt-6 space-y-4">
         {loading && Array.from({ length: 3 }).map((_, i) => <SkeletonPostCard key={i} />)}
 
-        {!loading && error && <p className="text-sm text-red-500">{error}</p>}
+        {!loading && error && <p className="text-sm text-red-500 dark:text-red-400">{error}</p>}
 
         {!loading && !error && filteredPosts.length === 0 && (
           <EmptyState

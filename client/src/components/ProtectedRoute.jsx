@@ -7,10 +7,8 @@ export default function ProtectedRoute({ children }) {
   if (loading) {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-3 bg-surface">
-        <span className="flex h-9 w-9 animate-pulse items-center justify-center rounded-lg bg-linkedin text-sm font-bold text-white">
-          L
-        </span>
-        <p className="text-sm text-slate-400">Loading LinkedPilot...</p>
+        <img src="/brand/linked-logo-mark.png" alt="LINKED" className="h-8 w-auto animate-pulse" />
+        <p className="text-sm text-slate-400">Loading LINKED...</p>
       </div>
     );
   }

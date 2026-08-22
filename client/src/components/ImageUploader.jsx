@@ -57,8 +57,8 @@ export default function ImageUploader({ image, existingImageUrl, onChange, onRem
 
   return (
     <div>
-      <label className="mb-1.5 block text-sm font-medium text-slate-700">
-        Image <span className="font-normal text-slate-400">(optional, JPG/PNG, max {MAX_SIZE_MB}MB)</span>
+      <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-neutral-300">
+        Image <span className="font-normal text-slate-400 dark:text-neutral-600">(optional, JPG/PNG, max {MAX_SIZE_MB}MB)</span>
       </label>
 
       <input
@@ -70,21 +70,21 @@ export default function ImageUploader({ image, existingImageUrl, onChange, onRem
       />
 
       {displayUrl ? (
-        <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+        <div className="flex items-center gap-3 rounded-xl border border-slate-200 dark:border-neutral-800 bg-slate-50 dark:bg-neutral-900 p-2.5">
           <img src={displayUrl} alt="Selected" className="h-16 w-16 rounded-lg object-cover" />
           <div className="flex flex-1 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
             <button
               type="button"
               onClick={triggerReplace}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-linkedin hover:underline"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-linkedin dark:text-neutral-300 hover:underline"
             >
               <RefreshCw className="h-3.5 w-3.5" /> Replace
             </button>
-            <span className="hidden text-slate-300 sm:inline">·</span>
+            <span className="hidden text-slate-300 dark:text-neutral-700 sm:inline">·</span>
             <button
               type="button"
               onClick={handleRemove}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-red-500 hover:underline"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-red-500 dark:text-red-400 hover:underline"
             >
               <X className="h-3.5 w-3.5" /> Remove
             </button>
@@ -105,7 +105,7 @@ export default function ImageUploader({ image, existingImageUrl, onChange, onRem
             handleFile(e.dataTransfer.files?.[0]);
           }}
           className={`flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-sm font-medium transition-colors duration-200 ${
-            dragOver ? 'border-linkedin bg-linkedin-light text-linkedin' : 'border-slate-200 text-slate-500 hover:bg-slate-50'
+            dragOver ? 'border-linkedin dark:border-neutral-700 bg-linkedin-light dark:bg-neutral-800 text-linkedin dark:text-neutral-300' : 'border-slate-200 dark:border-neutral-800 text-slate-500 dark:text-neutral-500 hover:bg-slate-50 hover:dark:bg-neutral-900'
           }`}
         >
           <ImagePlus className="h-5 w-5" />
@@ -113,7 +113,7 @@ export default function ImageUploader({ image, existingImageUrl, onChange, onRem
         </button>
       )}
 
-      {error && <p className="mt-1.5 text-xs text-red-500">{error}</p>}
+      {error && <p className="mt-1.5 text-xs text-red-500 dark:text-red-400">{error}</p>}
     </div>
   );
 }

@@ -2,13 +2,13 @@ import { forwardRef } from 'react';
 
 const VARIANTS = {
   primary:
-    'bg-linkedin text-white hover:bg-linkedin-dark disabled:hover:bg-linkedin shadow-soft',
+    'bg-linkedin dark:bg-blue-600 text-white hover:bg-linkedin-dark hover:dark:bg-blue-500 disabled:hover:bg-linkedin disabled:hover:dark:bg-blue-600 shadow-soft',
   secondary:
-    'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50',
-  ghost: 'bg-transparent text-slate-600 hover:bg-slate-100',
+    'bg-white dark:bg-neutral-950 text-slate-700 dark:text-neutral-300 border border-slate-300 dark:border-neutral-700 hover:bg-slate-50 hover:dark:bg-neutral-900',
+  ghost: 'bg-transparent text-slate-600 dark:text-neutral-400 hover:bg-slate-100 hover:dark:bg-neutral-800',
   danger: 'bg-red-600 text-white hover:bg-red-700 disabled:hover:bg-red-600',
   'danger-ghost':
-    'bg-red-50 text-red-600 border border-red-200 hover:bg-red-100',
+    'bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/60 hover:bg-red-100 hover:dark:bg-red-950/50',
 };
 
 const SIZES = {

@@ -1,6 +1,7 @@
 const linkedinService = require('../services/linkedin.service');
 const userService = require('../services/user.service');
 const authService = require('../services/auth.service');
+const logger = require('../utils/logger');
 
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
 
@@ -22,7 +23,7 @@ async function connect(req, res) {
     const url = linkedinService.buildAuthorizationUrl(state);
     return res.json({ success: true, url });
   } catch (err) {
-    console.error('LinkedIn connect error:', err);
+    logger.error('LinkedIn connect error:', err);
     return res.status(500).json({ success: false, message: 'Could not start LinkedIn connection. Please try again.' });
   }
 }
@@ -57,7 +58,7 @@ async function callback(req, res) {
 
     return res.redirect(`${CLIENT_URL}/dashboard?linkedin_success=1`);
   } catch (err) {
-    console.error('LinkedIn callback error:', err.response?.data || err.message);
+    logger.error('LinkedIn callback error:', err.response?.data || err.message);
     return res.redirect(`${CLIENT_URL}/dashboard?linkedin_error=${encodeURIComponent('Failed to connect your LinkedIn account. Please try again.')}`);
   }
 }
@@ -74,7 +75,7 @@ async function disconnect(req, res) {
       user: authService.toPublicUser(user),
     });
   } catch (err) {
-    console.error('LinkedIn disconnect error:', err);
+    logger.error('LinkedIn disconnect error:', err);
     return res.status(500).json({ success: false, message: 'Could not disconnect your LinkedIn account.' });
   }
 }
