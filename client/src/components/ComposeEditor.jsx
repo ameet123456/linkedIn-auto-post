@@ -31,7 +31,7 @@ export default function ComposeEditor({ value, onChange }) {
         onChange={(e) => onChange(e.target.value)}
         rows={10}
         placeholder="What do you want to share on LinkedIn?"
-        className={`w-full resize-y rounded-xl border px-3.5 py-3 text-sm leading-relaxed text-slate-900 dark:text-neutral-100 placeholder:text-slate-400 dark:placeholder:text-neutral-600 focus:outline-none focus:ring-1 ${borderColor(count)}`}
+        className={`w-full resize-y rounded-xl border bg-white dark:bg-neutral-950 px-3.5 py-3 text-sm leading-relaxed text-slate-900 dark:text-neutral-100 placeholder:text-slate-400 dark:placeholder:text-neutral-600 focus:outline-none focus:ring-1 ${borderColor(count)}`}
       />
     </div>
   );

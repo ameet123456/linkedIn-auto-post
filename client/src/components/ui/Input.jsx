@@ -20,7 +20,7 @@ const Input = forwardRef(function Input(
         <input
           ref={ref}
           id={inputId}
-          className={`w-full rounded-lg border px-3.5 py-2.5 text-sm text-slate-900 dark:text-neutral-100 placeholder:text-slate-400 dark:placeholder:text-neutral-600 focus:outline-none focus:ring-1 ${
+          className={`w-full rounded-lg border bg-white dark:bg-neutral-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-neutral-100 placeholder:text-slate-400 dark:placeholder:text-neutral-600 focus:outline-none focus:ring-1 ${
             Icon ? 'pl-9' : ''
           } ${
             error
