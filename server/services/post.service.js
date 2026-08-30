@@ -245,9 +245,9 @@ async function doPublish(postId) {
     });
   }
 
-  try {
+    try {
     const linkedinPostId = await linkedinService.publishToLinkedIn({
-      accessToken: user.access_token,
+      accessToken,
       linkedinId: user.linkedin_id,
       content: post.content,
       imageAbsolutePath,
