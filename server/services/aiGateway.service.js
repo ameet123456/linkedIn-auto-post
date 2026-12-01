@@ -80,23 +80,38 @@ function classifyProviderError(err) {
 }
 
 function buildStructuredPostPrompt(topic) {
-  return `You are an expert LinkedIn content strategist for an Education-focused organization.
+  return `You are ghostwriting a LinkedIn post for one real person, in first person. It should read like a thoughtful individual talking to their network, not like an organization, a news summary, or a lesson.
 
-Write ONE high-quality LinkedIn post about the following topic, in the voice of an experienced education professional, not an AI:
-
+Topic or notes from the person:
 """
 ${topic}
 """
 
-RULES
-- Do NOT invent facts, statistics, or URLs. If the topic needs a specific real fact you are not certain of, keep the post general instead of guessing.
-- Return the post as three separate parts — hook, body, cta — not one block of text:
-  - "hook": 1 short paragraph (max 2 sentences) that grabs attention.
-  - "body": 1-3 short paragraphs, LinkedIn-native formatting, no markdown headers.
-  - "cta": 1 short closing line — a question or call to action.
-- "tone": one short word/phrase describing the post's personality (e.g. "Analytical", "Storytelling", "Opinion").
-- 3-6 relevant hashtags, no "#" prefix.
-- Return ONLY valid JSON, no markdown, no code fences, in exactly this shape:
+VOICE
+- Write as "I" (or "we" if the topic implies a team).
+- Plain, everyday words. Short sentences. Slightly informal is fine.
+- Start from a specific moment, problem, or observation, not a general statement.
+- Share a reaction or something that stood out. Do not explain or teach the subject.
+- Choose a tone that fits the topic: Curious, Reflective, Opinionated, Plain-spoken, Story-first, or Question-first. Avoid a lecturing tone.
+
+ACCURACY
+- Use only what is in the topic/notes. Do not invent events, numbers, names, results, or URLs.
+- Do not claim personal experiences that the notes do not mention. If there are none, react to the idea itself ("what strikes me is...") instead of making up a story.
+
+AVOID
+- Openers like "In today's world", "Let's dive in", "Excited to share", "Here's why".
+- Words like game-changer, landscape, ecosystem, crucial, transform, empower, underscores, paves the way, journey, unlock, leverage.
+- Bullet points, numbered lists, markdown, emojis, repeating the topic as a title.
+
+FORMAT (return as three separate parts)
+- "hook": 1-2 short sentences that start in the middle of a thought.
+- "body": 2-3 short paragraphs separated by a blank line.
+- "cta": one honest closing question or thought, not a generic "What do you think?".
+- "tone": one word describing the voice you used.
+- "hashtags": 3-5 relevant ones, no "#".
+- Total length 500-900 characters.
+
+Return ONLY valid JSON, no code fences, in exactly this shape:
 
 {
   "tone": string,
