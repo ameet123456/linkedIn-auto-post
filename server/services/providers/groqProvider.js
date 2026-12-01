@@ -8,7 +8,7 @@ const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
  * layer only — parsing/validation of the structured post happens in the
  * gateway so both providers are normalized in one place.
  */
-async function callGroq({ apiKey, model, promptText, timeoutMs = 30000, temperature = 0.7 }) {
+async function callGroq({ apiKey, model, promptText, timeoutMs = 30000, temperature = 0.9 }) {
   if (!apiKey) {
     const err = new Error("Groq credential not configured");
     err.code = "NO_CREDENTIAL";
@@ -19,11 +19,13 @@ async function callGroq({ apiKey, model, promptText, timeoutMs = 30000, temperat
     const response = await axios.post(
       GROQ_ENDPOINT,
       {
-        model,
-        messages: [{ role: "user", content: promptText }],
-        temperature,
-        response_format: { type: "json_object" },
-      },
+  model,
+  messages: [{ role: "user", content: promptText }],
+  temperature,
+  frequency_penalty: 0.4,
+  presence_penalty: 0.3,
+  response_format: { type: "json_object" },
+},
       {
         headers: { Authorization: `Bearer ${apiKey}` },
         timeout: timeoutMs,
