@@ -22,7 +22,7 @@ function extractRetryDelayMs(err) {
  * Returns the raw text output — parsing/validation happens in the gateway,
  * not here, so this adapter stays a thin transport layer.
  */
-async function callGemini({ apiKey, model, promptText, tools, timeoutMs = 60000, temperature = 0.7 }) {
+async function callGemini({ apiKey, model, promptText, tools, timeoutMs = 60000, temperature = 0.9 }) {
   if (!apiKey) {
     const err = new Error("Gemini credential not configured");
     err.code = "NO_CREDENTIAL";
@@ -35,7 +35,7 @@ async function callGemini({ apiKey, model, promptText, tools, timeoutMs = 60000,
       {
         contents: [{ role: "user", parts: [{ text: promptText }] }],
         ...(tools ? { tools } : {}),
-        generationConfig: { temperature, topP: 0.9 },
+        generationConfig: { temperature, topP: 0.95 },
       },
       { params: { key: apiKey }, timeout: timeoutMs }
     );
